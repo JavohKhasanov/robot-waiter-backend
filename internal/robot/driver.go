@@ -81,22 +81,26 @@ type Robot struct {
 
 type PointKind string
 
+// Kinds the robot's map distinguishes. Which delivery point is a table and
+// which is the kitchen is our assignment, not the robot's.
 const (
-	PointTable   PointKind = "table"
-	PointPickup  PointKind = "pickup" // kitchen loading spot
-	PointDock    PointKind = "dock"   // standby / return point
-	PointCharger PointKind = "charger"
-	PointOther   PointKind = "other"
+	PointDelivery PointKind = "delivery" // a stop a robot can be sent to
+	PointCharger  PointKind = "charger"
+	PointDock     PointKind = "dock" // charger docking approach point
+	PointRack     PointKind = "rack" // shelf rack for lifting robots, not food trays
+	PointOther    PointKind = "other"
 )
 
 type Point struct {
-	ID    string
-	Name  string
-	Kind  PointKind
-	MapID string
-	Pose  Pose
+	ID         string
+	Name       string
+	Kind       PointKind
+	VendorType int // the vendor's own point type code, kept for diagnostics
+	MapID      string
+	Pose       Pose
 }
 
+// Pose is a position on the robot's map. Yaw is in radians (0 = +X axis).
 type Pose struct {
 	X, Y, Yaw float64
 }

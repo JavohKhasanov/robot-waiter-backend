@@ -6,6 +6,11 @@
 //	rwctl user passwd -login dilshod
 //	rwctl user disable -login dilshod
 //	rwctl user enable -login dilshod
+//
+//	rwctl robot probe            read-only check of the robot and the cloud
+//	rwctl robot points           points on the robot's current map
+//	rwctl robot goto -point A    move to a point (needs -yes)
+//	rwctl robot stop             cancel the current move
 package main
 
 import (
@@ -33,7 +38,8 @@ const usage = `usage:
   rwctl user add -login LOGIN -name NAME -role cook|manager|admin
   rwctl user passwd -login LOGIN
   rwctl user disable -login LOGIN
-  rwctl user enable -login LOGIN`
+  rwctl user enable -login LOGIN
+  rwctl robot probe | points | goto -point NAME [-yes] | stop`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -43,15 +49,25 @@ func main() {
 }
 
 func run(args []string) error {
-	if len(args) < 2 || args[0] != "user" {
+	if len(args) < 2 {
 		return errors.New(usage)
 	}
-	cmd := args[1]
+	switch args[0] {
+	case "user":
+		return runUser(args[1], args[2:])
+	case "robot":
+		return runRobot(args[1], args[2:])
+	default:
+		return errors.New(usage)
+	}
+}
+
+func runUser(cmd string, args []string) error {
 	fs := flag.NewFlagSet("user "+cmd, flag.ContinueOnError)
 	login := fs.String("login", "", "login (lowercase)")
 	name := fs.String("name", "", "display name")
 	role := fs.String("role", "", "cook, manager or admin")
-	if err := fs.Parse(args[2:]); err != nil {
+	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	*login = strings.ToLower(strings.TrimSpace(*login))
