@@ -4,11 +4,59 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 )
+
+// Store gives services query access and the single way to open a
+// transaction.
+type Store struct {
+	pool *pgxpool.Pool
+	q    *dbq.Queries
+}
+
+func NewStore(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, q: dbq.New(pool)}
+}
+
+// Q runs queries outside a transaction. Use it for single-statement reads.
+func (s *Store) Q() *dbq.Queries { return s.q }
+
+func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
+
+// InTx runs fn in one transaction. It commits when fn returns nil and rolls
+// back otherwise, including on panic.
+func (s *Store) InTx(ctx context.Context, fn func(q *dbq.Queries) error) (err error) {
+	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return fmt.Errorf("db: begin: %w", err)
+	}
+	defer func() {
+		if p := recover(); p != nil {
+			_ = tx.Rollback(context.WithoutCancel(ctx)) // re-panicking; the panic carries the cause
+			panic(p)
+		}
+		if err != nil {
+			if rbErr := tx.Rollback(context.WithoutCancel(ctx)); rbErr != nil && !errors.Is(rbErr, pgx.ErrTxClosed) {
+				err = errors.Join(err, fmt.Errorf("db: rollback: %w", rbErr))
+			}
+		}
+	}()
+
+	if err = fn(s.q.WithTx(tx)); err != nil {
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("db: commit: %w", err)
+	}
+	return nil
+}
 
 // Open creates a pool with server-side timeouts so a stuck query or an
 // abandoned transaction cannot hold connections forever.

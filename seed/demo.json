@@ -1,0 +1,387 @@
+{
+  "notice": "DEMO DATA ONLY. Dish photos are stock images from Unsplash/Pexels (see seed/images/CREDITS.md) and MUST be replaced with the restaurant's own photos in any real installation. Names, descriptions and prices are illustrative.",
+  "restaurant": {
+    "key": "demo",
+    "name": "Demo Restaurant",
+    "currency": "UZS",
+    "timezone": "Asia/Tashkent",
+    "default_locale": "uz",
+    "locales": ["uz", "ru", "en"],
+    "settings": {
+      "day_starts_at": "04:00",
+      "kitchen_warn_minutes": 10,
+      "kitchen_late_minutes": 20,
+      "guest_idle_seconds": 120
+    }
+  },
+  "categories": [
+    {
+      "key": "milliy",
+      "name": { "uz": "Milliy taomlar", "ru": "Национальные блюда", "en": "National dishes" },
+      "dishes": [
+        {
+          "key": "toshkent-oshi",
+          "name": { "uz": "Toshkent oshi", "ru": "Ташкентский плов", "en": "Tashkent plov" },
+          "description": {
+            "uz": "Qozonda damlangan devzira guruch, yumshoq qoʻy goʻshti, sariq sabzi, qazi va bedana tuxumi.",
+            "ru": "Рис девзира из казана, нежная баранина, жёлтая морковь, казы и перепелиные яйца.",
+            "en": "Devzira rice slow-cooked in a kazan with tender lamb, yellow carrots, kazy and quail eggs."
+          },
+          "price": 65000, "prep_minutes": 10, "tags": ["signature"]
+        },
+        {
+          "key": "lagmon",
+          "name": { "uz": "Qovurma lagʻmon", "ru": "Жареный лагман", "en": "Fried lagman" },
+          "description": {
+            "uz": "Qoʻlda choʻzilgan xamir, mol goʻshti, bulgʻor qalampiri va sabzavotlar bilan qovurilgan.",
+            "ru": "Тянутая вручную лапша, обжаренная с говядиной, болгарским перцем и овощами.",
+            "en": "Hand-pulled noodles stir-fried with beef, bell peppers and vegetables."
+          },
+          "price": 52000, "prep_minutes": 15, "tags": ["spicy"]
+        },
+        {
+          "key": "manti",
+          "name": { "uz": "Manti", "ru": "Манты", "en": "Manti" },
+          "description": {
+            "uz": "Bugʻda pishirilgan 5 dona yirik manti: qoʻy goʻshti va piyoz, qaymoq bilan.",
+            "ru": "5 крупных мант на пару с бараниной и луком, подаются со сметаной.",
+            "en": "Five large steamed dumplings with lamb and onion, served with sour cream."
+          },
+          "price": 48000, "prep_minutes": 25, "tags": []
+        },
+        {
+          "key": "chuchvara",
+          "name": { "uz": "Chuchvara", "ru": "Чучвара", "en": "Chuchvara" },
+          "description": {
+            "uz": "Mayda goʻshtli chuchvara, xushboʻy shoʻrva va qatiq bilan.",
+            "ru": "Маленькие пельмени с мясом в ароматном бульоне, с катыком.",
+            "en": "Small meat dumplings in a fragrant broth with yogurt."
+          },
+          "price": 42000, "prep_minutes": 15, "tags": []
+        },
+        {
+          "key": "shurva",
+          "name": { "uz": "Shoʻrva", "ru": "Шурпа", "en": "Shurpa" },
+          "description": {
+            "uz": "Qoʻy goʻshti, kartoshka, sabzi va koʻkatlar bilan tiniq shoʻrva.",
+            "ru": "Прозрачный бульон с бараниной, картофелем, морковью и зеленью.",
+            "en": "Clear lamb broth with potatoes, carrots and fresh herbs."
+          },
+          "price": 45000, "prep_minutes": 10, "tags": []
+        },
+        {
+          "key": "dimlama",
+          "name": { "uz": "Dimlama", "ru": "Димлама", "en": "Dimlama" },
+          "description": {
+            "uz": "Goʻsht va mavsumiy sabzavotlar oʻz sharbatida sekin damlangan.",
+            "ru": "Мясо и сезонные овощи, томлённые в собственном соку.",
+            "en": "Meat and seasonal vegetables slowly braised in their own juices."
+          },
+          "price": 55000, "prep_minutes": 15, "tags": [], "available": false
+        }
+      ]
+    },
+    {
+      "key": "shashlik",
+      "name": { "uz": "Shashlik", "ru": "Шашлык", "en": "Grill" },
+      "dishes": [
+        {
+          "key": "shashlik-qoy",
+          "name": { "uz": "Qoʻy goʻshti shashlik", "ru": "Шашлык из баранины", "en": "Lamb shashlik" },
+          "description": {
+            "uz": "Koʻmirda pishirilgan sershira qoʻy goʻshti, marinadlangan piyoz bilan. 1 six.",
+            "ru": "Сочная баранина на углях с маринованным луком. 1 шампур.",
+            "en": "Juicy lamb grilled over charcoal with pickled onion. One skewer."
+          },
+          "price": 32000, "prep_minutes": 20, "tags": ["signature"]
+        },
+        {
+          "key": "lula-kabob",
+          "name": { "uz": "Lula kabob", "ru": "Люля-кебаб", "en": "Lula kebab" },
+          "description": {
+            "uz": "Ziravorli qiyma kabob, koʻmirda pishirilgan. 1 six.",
+            "ru": "Кебаб из пряного фарша на углях. 1 шампур.",
+            "en": "Spiced minced-meat kebab grilled over charcoal. One skewer."
+          },
+          "price": 28000, "prep_minutes": 20, "tags": ["spicy"]
+        },
+        {
+          "key": "tovuq-shashlik",
+          "name": { "uz": "Tovuq shashlik", "ru": "Шашлык из курицы", "en": "Chicken shashlik" },
+          "description": {
+            "uz": "Yogurtli marinaddagi tovuq soni, koʻmirda. 1 six.",
+            "ru": "Куриное бедро в йогуртовом маринаде на углях. 1 шампур.",
+            "en": "Chicken thigh in yogurt marinade, grilled over charcoal. One skewer."
+          },
+          "price": 24000, "prep_minutes": 18, "tags": []
+        },
+        {
+          "key": "grill-sabzavot",
+          "name": { "uz": "Grill sabzavotlar", "ru": "Овощи гриль", "en": "Grilled vegetables" },
+          "description": {
+            "uz": "Baqlajon, qalampir, qovoqcha va pomidor, zaytun moyi bilan.",
+            "ru": "Баклажан, перец, цукини и томаты с оливковым маслом.",
+            "en": "Eggplant, peppers, zucchini and tomatoes with olive oil."
+          },
+          "price": 26000, "prep_minutes": 15, "tags": ["vegetarian"]
+        }
+      ]
+    },
+    {
+      "key": "salatlar",
+      "name": { "uz": "Salatlar", "ru": "Салаты", "en": "Salads" },
+      "dishes": [
+        {
+          "key": "achchiq-chuchuk",
+          "name": { "uz": "Achchiq-chuchuk", "ru": "Ачичук", "en": "Achichuk" },
+          "description": {
+            "uz": "Yupqa toʻgʻralgan pomidor, piyoz va rayhon. Osh bilan eng yaxshi juftlik.",
+            "ru": "Тонко нарезанные томаты, лук и базилик. Лучшая пара к плову.",
+            "en": "Thinly sliced tomatoes, onion and basil. The classic partner for plov."
+          },
+          "price": 18000, "prep_minutes": 5, "tags": ["vegetarian"]
+        },
+        {
+          "key": "sezar",
+          "name": { "uz": "Sezar salati", "ru": "Цезарь с курицей", "en": "Chicken Caesar" },
+          "description": {
+            "uz": "Romen salati, grilda pishgan tovuq, parmezan, krutonlar va Sezar sousi.",
+            "ru": "Ромэн, курица гриль, пармезан, крутоны и соус Цезарь.",
+            "en": "Romaine, grilled chicken, parmesan, croutons and Caesar dressing."
+          },
+          "price": 42000, "prep_minutes": 10, "tags": []
+        },
+        {
+          "key": "grek-salati",
+          "name": { "uz": "Grek salati", "ru": "Греческий салат", "en": "Greek salad" },
+          "description": {
+            "uz": "Bodring, pomidor, zaytun, feta pishlogʻi va oregano.",
+            "ru": "Огурцы, томаты, оливки, фета и орегано.",
+            "en": "Cucumber, tomato, olives, feta and oregano."
+          },
+          "price": 38000, "prep_minutes": 8, "tags": ["vegetarian"]
+        }
+      ]
+    },
+    {
+      "key": "non-somsa",
+      "name": { "uz": "Non va somsa", "ru": "Хлеб и самса", "en": "Bread & samsa" },
+      "dishes": [
+        {
+          "key": "tandir-somsa",
+          "name": { "uz": "Tandir somsa", "ru": "Самса из тандыра", "en": "Tandoor samsa" },
+          "description": {
+            "uz": "Qatlama xamir, qoʻy goʻshti va dumba, tandirda qizartirilgan.",
+            "ru": "Слоёное тесто с бараниной и курдюком, из тандыра.",
+            "en": "Flaky pastry filled with lamb, baked in a clay tandoor."
+          },
+          "price": 15000, "prep_minutes": 15, "tags": ["signature"]
+        },
+        {
+          "key": "patir-non",
+          "name": { "uz": "Patir non", "ru": "Патир", "en": "Patir bread" },
+          "description": {
+            "uz": "Tandirda yopilgan issiq patir non.",
+            "ru": "Горячая лепёшка патир из тандыра.",
+            "en": "Warm patir flatbread straight from the tandoor."
+          },
+          "price": 12000, "prep_minutes": 2, "tags": ["vegetarian"]
+        }
+      ]
+    },
+    {
+      "key": "burger-pitsa",
+      "name": { "uz": "Burger va pitsa", "ru": "Бургеры и пицца", "en": "Burgers & pizza" },
+      "dishes": [
+        {
+          "key": "klassik-burger",
+          "name": { "uz": "Klassik burger", "ru": "Классический бургер", "en": "Classic burger" },
+          "description": {
+            "uz": "Mol goʻshti kotleti, salat, pomidor, tuzlangan bodring va maxsus sous.",
+            "ru": "Говяжья котлета, салат, томат, маринованный огурец и фирменный соус.",
+            "en": "Beef patty, lettuce, tomato, pickles and house sauce."
+          },
+          "price": 49000, "prep_minutes": 15, "tags": []
+        },
+        {
+          "key": "chizburger",
+          "name": { "uz": "Chizburger", "ru": "Чизбургер", "en": "Cheeseburger" },
+          "description": {
+            "uz": "Ikki qavat cheddar pishlogʻi, mol goʻshti kotleti va karamellangan piyoz.",
+            "ru": "Двойной чеддер, говяжья котлета и карамелизированный лук.",
+            "en": "Double cheddar, beef patty and caramelised onions."
+          },
+          "price": 54000, "prep_minutes": 15, "tags": ["new"]
+        },
+        {
+          "key": "margarita",
+          "name": { "uz": "Margarita", "ru": "Маргарита", "en": "Margherita" },
+          "description": {
+            "uz": "Pomidor sousi, motsarella va yangi rayhon. 30 sm.",
+            "ru": "Томатный соус, моцарелла и свежий базилик. 30 см.",
+            "en": "Tomato sauce, mozzarella and fresh basil. 30 cm."
+          },
+          "price": 62000, "prep_minutes": 18, "tags": ["vegetarian"]
+        },
+        {
+          "key": "pepperoni",
+          "name": { "uz": "Pepperoni", "ru": "Пепперони", "en": "Pepperoni" },
+          "description": {
+            "uz": "Achchiq pepperoni kolbasasi va motsarella. 30 sm.",
+            "ru": "Острая пепперони и моцарелла. 30 см.",
+            "en": "Spicy pepperoni and mozzarella. 30 cm."
+          },
+          "price": 72000, "prep_minutes": 18, "tags": ["spicy"]
+        },
+        {
+          "key": "kartoshka-fri",
+          "name": { "uz": "Kartoshka fri", "ru": "Картофель фри", "en": "French fries" },
+          "description": {
+            "uz": "Tilla rang qarsildoq kartoshka, ketchup bilan.",
+            "ru": "Хрустящий золотистый картофель с кетчупом.",
+            "en": "Crispy golden fries with ketchup."
+          },
+          "price": 18000, "prep_minutes": 8, "tags": ["vegetarian"]
+        }
+      ]
+    },
+    {
+      "key": "desertlar",
+      "name": { "uz": "Desertlar", "ru": "Десерты", "en": "Desserts" },
+      "dishes": [
+        {
+          "key": "napoleon",
+          "name": { "uz": "Napoleon", "ru": "Наполеон", "en": "Napoleon cake" },
+          "description": {
+            "uz": "Yupqa qatlamlar va vanilli krem.",
+            "ru": "Тонкие коржи и ванильный крем.",
+            "en": "Thin pastry layers with vanilla custard."
+          },
+          "price": 28000, "prep_minutes": 2, "tags": []
+        },
+        {
+          "key": "chak-chak",
+          "name": { "uz": "Chak-chak", "ru": "Чак-чак", "en": "Chak-chak" },
+          "description": {
+            "uz": "Asalga botirilgan qarsildoq xamir boʻlakchalari.",
+            "ru": "Хрустящее тесто в мёде.",
+            "en": "Crisp dough pieces glazed in honey."
+          },
+          "price": 22000, "prep_minutes": 2, "tags": []
+        },
+        {
+          "key": "muzqaymoq",
+          "name": { "uz": "Muzqaymoq", "ru": "Мороженое", "en": "Ice cream" },
+          "description": {
+            "uz": "Uch shar: vanil, shokolad, qulupnay.",
+            "ru": "Три шарика: ваниль, шоколад, клубника.",
+            "en": "Three scoops: vanilla, chocolate, strawberry."
+          },
+          "price": 20000, "prep_minutes": 2, "tags": []
+        },
+        {
+          "key": "chizkeyk",
+          "name": { "uz": "Chizkeyk", "ru": "Чизкейк", "en": "Cheesecake" },
+          "description": {
+            "uz": "Nyu-York uslubidagi kremli chizkeyk, rezavor sous bilan.",
+            "ru": "Нежный чизкейк Нью-Йорк с ягодным соусом.",
+            "en": "Creamy New York cheesecake with berry sauce."
+          },
+          "price": 32000, "prep_minutes": 2, "tags": ["new"], "available": false
+        }
+      ]
+    },
+    {
+      "key": "ichimliklar",
+      "name": { "uz": "Ichimliklar", "ru": "Напитки", "en": "Drinks" },
+      "dishes": [
+        {
+          "key": "kok-choy",
+          "name": { "uz": "Koʻk choy", "ru": "Зелёный чай", "en": "Green tea" },
+          "description": {
+            "uz": "Choynakda damlangan koʻk choy, 0,7 l.",
+            "ru": "Зелёный чай в чайнике, 0,7 л.",
+            "en": "Green tea brewed in a pot, 0.7 l."
+          },
+          "price": 12000, "prep_minutes": 3, "tags": []
+        },
+        {
+          "key": "qora-choy",
+          "name": { "uz": "Limonli qora choy", "ru": "Чёрный чай с лимоном", "en": "Black tea with lemon" },
+          "description": {
+            "uz": "Choynakda, limon boʻlaklari bilan, 0,7 l.",
+            "ru": "В чайнике, с долькой лимона, 0,7 л.",
+            "en": "In a pot with lemon slices, 0.7 l."
+          },
+          "price": 14000, "prep_minutes": 3, "tags": []
+        },
+        {
+          "key": "kompot",
+          "name": { "uz": "Mevali kompot", "ru": "Компот", "en": "Fruit compote" },
+          "description": {
+            "uz": "Uyda tayyorlangan olcha va olma kompoti, 0,4 l.",
+            "ru": "Домашний компот из вишни и яблок, 0,4 л.",
+            "en": "Homemade cherry and apple compote, 0.4 l."
+          },
+          "price": 15000, "prep_minutes": 1, "tags": []
+        },
+        {
+          "key": "ayron",
+          "name": { "uz": "Ayron", "ru": "Айран", "en": "Ayran" },
+          "description": {
+            "uz": "Sovuq qatiq ichimligi, yalpiz bilan, 0,4 l.",
+            "ru": "Холодный кисломолочный напиток с мятой, 0,4 л.",
+            "en": "Chilled yogurt drink with mint, 0.4 l."
+          },
+          "price": 12000, "prep_minutes": 1, "tags": []
+        },
+        {
+          "key": "limonad",
+          "name": { "uz": "Uy limonadi", "ru": "Домашний лимонад", "en": "Homemade lemonade" },
+          "description": {
+            "uz": "Limon, yalpiz va gazli suv, 0,5 l.",
+            "ru": "Лимон, мята и газированная вода, 0,5 л.",
+            "en": "Lemon, mint and sparkling water, 0.5 l."
+          },
+          "price": 25000, "prep_minutes": 3, "tags": ["new"]
+        },
+        {
+          "key": "kola",
+          "name": { "uz": "Kola", "ru": "Кола", "en": "Cola" },
+          "description": {
+            "uz": "Muz bilan, 0,5 l.",
+            "ru": "Со льдом, 0,5 л.",
+            "en": "With ice, 0.5 l."
+          },
+          "price": 14000, "prep_minutes": 1, "tags": []
+        },
+        {
+          "key": "kapuchino",
+          "name": { "uz": "Kapuchino", "ru": "Капучино", "en": "Cappuccino" },
+          "description": {
+            "uz": "Espresso va koʻpirtirilgan sut, 300 ml.",
+            "ru": "Эспрессо и взбитое молоко, 300 мл.",
+            "en": "Espresso with steamed milk foam, 300 ml."
+          },
+          "price": 22000, "prep_minutes": 4, "tags": []
+        }
+      ]
+    }
+  ],
+  "tables": [
+    { "number": 1, "seats": 4, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 2, "seats": 4, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 3, "seats": 2, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 4, "seats": 2, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 5, "seats": 6, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 6, "seats": 6, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 7, "seats": 4, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 8, "seats": 4, "name": { "uz": "Zal", "ru": "Зал", "en": "Hall" } },
+    { "number": 9, "seats": 4, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
+    { "number": 10, "seats": 4, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
+    { "number": 11, "seats": 2, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
+    { "number": 12, "seats": 6, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
+    { "number": 13, "seats": 8, "name": { "uz": "VIP · Registon", "ru": "VIP · Регистан", "en": "VIP · Registan" } },
+    { "number": 14, "seats": 10, "name": { "uz": "VIP · Bibixonim", "ru": "VIP · Биби-Ханым", "en": "VIP · Bibi-Khanym" } }
+  ]
+}

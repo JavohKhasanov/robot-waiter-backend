@@ -9,9 +9,14 @@ import (
 	"syscall"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/config"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
 )
 
 func main() {
@@ -37,13 +42,28 @@ func run() error {
 		return err
 	}
 	defer pool.Close()
+	store := db.NewStore(pool)
+	clk := clock.System{}
+
+	restaurants := restaurant.NewService(store)
+	menuSvc := menu.NewService(store)
+	tablesSvc := tables.NewService(store)
 
 	e := httpx.New(log, httpx.Options{
 		CORSOrigins:       cfg.CORSOrigins,
 		RequestTimeout:    cfg.RequestTimeout,
 		NoTimeoutPrefixes: []string{"/api/v1/ws"},
 	})
-	httpapi.Register(e, httpapi.Deps{DB: pool})
+	httpapi.Register(e, httpapi.Deps{
+		DB:       store,
+		MediaDir: cfg.MediaDir,
+		Guest: &guest.Handler{
+			Restaurants: restaurants,
+			Menu:        menuSvc,
+			Tables:      tablesSvc,
+			Clock:       clk,
+		},
+	})
 
 	return httpx.Serve(ctx, log, cfg.HTTPAddr, e, cfg.ShutdownTimeout)
 }

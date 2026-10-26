@@ -20,7 +20,7 @@ services:
       retries: 30
 
   migrate:
-    image: arigaio/atlas:1.2.0
+    image: arigaio/atlas:1.3.0
     command:
       - migrate
       - apply
