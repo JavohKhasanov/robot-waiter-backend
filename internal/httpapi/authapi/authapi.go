@@ -50,7 +50,9 @@ type userDTO struct {
 type sessionResponse struct {
 	AccessToken string    `json:"access_token"`
 	ExpiresAt   time.Time `json:"expires_at"`
-	User        userDTO   `json:"user"`
+	// ExpiresIn lets clients with a wrong clock schedule the refresh.
+	ExpiresIn int     `json:"expires_in"`
+	User      userDTO `json:"user"`
 }
 
 // login: the access token goes in the body (kept in memory by the
@@ -155,6 +157,7 @@ func (h *Handler) respond(c *echo.Context, s auth.Session) error {
 	return c.JSON(http.StatusOK, sessionResponse{
 		AccessToken: s.AccessToken,
 		ExpiresAt:   s.AccessExpiresAt,
+		ExpiresIn:   int(time.Until(s.AccessExpiresAt).Seconds()),
 		User:        userDTO{ID: s.Staff.UserID, Name: s.Staff.Name, Role: s.Staff.Role},
 	})
 }

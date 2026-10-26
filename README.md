@@ -9,11 +9,14 @@ Stack: Go 1.26, Echo v5, PostgreSQL 16, sqlc (pgx/v5), Atlas, WebSocket.
 ## Run locally
 
 ```sh
-cp .env.example .env
+make env        # .env with a fresh JWT_SECRET and DEMO_PASSWORD
 make db-up      # Postgres 16 on :5436 + apply migrations
-make seed       # demo restaurant, menu with photos, 14 tables
+make seed       # demo restaurant, menu with photos, 14 tables, staff accounts
 make run        # http://localhost:8080
 ```
+
+Demo staff accounts: `admin` (administrator), `menejer` (manager),
+`oshpaz` (cook), all with `DEMO_PASSWORD` from `.env`.
 
 `make demo-reset` wipes all orders and events and reloads demo data —
 run it before a demo.
@@ -88,6 +91,9 @@ POST   /api/v1/kitchen/orders/:id/ready
 POST   /api/v1/kitchen/orders/:id/items/:item/ready
 DELETE /api/v1/kitchen/orders/:id/items/:item/ready
 POST   /api/v1/kitchen/orders/:id/cancel          {"reason": "..."}
+POST   /api/v1/auth/login | refresh | logout
+GET    /api/v1/auth/me
+POST   /api/v1/devices/pair                       {"login", "password", "name"}
 GET    /api/v1/ws?channels=kitchen,guest:<id>     WebSocket
 GET    /media/*                                   local images
 ```
@@ -96,9 +102,28 @@ Errors always use one shape: `{"error": {"code", "message", "fields"}}`.
 A repeated order with the same `Idempotency-Key` and body returns the first
 order with `200` and `Idempotent-Replayed: true`; a different body is `422`.
 
-> **No authentication yet.** Kitchen endpoints can cancel orders, so this
-> slice must only run on a closed LAN. Staff login and the guest device
-> key come in the next slice.
+## Who may call what (TZ 10)
+
+| Caller | Credential | Reaches |
+|---|---|---|
+| Robot screen | `X-Device-Key` from pairing | `/api/v1/guest/*`, socket channel `guest:<order>` (`device_key` query) |
+| Staff (any role) | `Authorization: Bearer <access token>` | `/api/v1/kitchen/*`, socket channel `kitchen` (`access_token` query) |
+| Manager / admin | login + password | `POST /api/v1/devices/pair` |
+
+- `POST /api/v1/auth/login` returns a 15-minute access token and sets the
+  refresh token as an `HttpOnly`, `SameSite=Strict` cookie scoped to
+  `/api/v1/auth`. `POST /auth/refresh` rotates it; reusing a rotated token
+  revokes the whole session (theft). `POST /auth/logout`, `GET /auth/me`.
+- 5 failed sign-ins per login and IP lock that pair out for 15 minutes.
+- Sign-ins, failures, logouts, token reuse and pairing go to `audit_log`;
+  order history records the device or staff member behind every change.
+- Real installs: create users with `rwctl` (password typed without echo):
+
+  ```sh
+  go run ./cmd/rwctl user add -login dilshod -name "Dilshod" -role cook
+  go run ./cmd/rwctl user passwd -login dilshod
+  go run ./cmd/rwctl user disable -login dilshod
+  ```
 
 ## Tests
 
