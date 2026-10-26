@@ -13,3 +13,8 @@ FROM dishes d
 JOIN menu_categories c ON c.id = d.category_id
 WHERE d.restaurant_id = $1 AND d.is_active AND c.is_active
 ORDER BY c.sort_order, d.sort_order, d.id;
+
+-- name: ListDishesForOrder :many
+SELECT id, name, price, is_available, is_active
+FROM dishes
+WHERE restaurant_id = $1 AND id = ANY (sqlc.arg(ids)::uuid[]);

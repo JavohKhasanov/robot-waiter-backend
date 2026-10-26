@@ -10,7 +10,9 @@ import (
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/config"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
@@ -48,6 +50,7 @@ func run() error {
 	restaurants := restaurant.NewService(store)
 	menuSvc := menu.NewService(store)
 	tablesSvc := tables.NewService(store)
+	ordersSvc := orders.NewService(store, clk)
 
 	e := httpx.New(log, httpx.Options{
 		CORSOrigins:       cfg.CORSOrigins,
@@ -61,6 +64,12 @@ func run() error {
 			Restaurants: restaurants,
 			Menu:        menuSvc,
 			Tables:      tablesSvc,
+			Orders:      ordersSvc,
+			Clock:       clk,
+		},
+		Kitchen: &kitchen.Handler{
+			Restaurants: restaurants,
+			Orders:      ordersSvc,
 			Clock:       clk,
 		},
 	})

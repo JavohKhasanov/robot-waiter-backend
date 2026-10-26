@@ -4,22 +4,28 @@ package httpapi
 
 import (
 	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
 )
+
+const maxBodyBytes = 64 << 10
 
 type Deps struct {
 	DB       Pinger
 	MediaDir string
 	Guest    *guest.Handler
+	Kitchen  *kitchen.Handler
 }
 
 func Register(e *echo.Echo, d Deps) {
 	e.GET("/api/health", health(d.DB))
 
-	v1 := e.Group("/api/v1")
+	v1 := e.Group("/api/v1", middleware.BodyLimit(maxBodyBytes))
 	d.Guest.Register(v1.Group("/guest"))
+	d.Kitchen.Register(v1.Group("/kitchen"))
 
 	e.Static(media.URLPrefix, d.MediaDir, cacheFor("public, max-age=3600"))
 }

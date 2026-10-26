@@ -11,6 +11,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
@@ -20,12 +21,15 @@ type Handler struct {
 	Restaurants *restaurant.Service
 	Menu        *menu.Service
 	Tables      *tables.Service
+	Orders      *orders.Service
 	Clock       clock.Clock
 }
 
 func (h *Handler) Register(g *echo.Group) {
 	g.GET("/menu", h.getMenu)
 	g.GET("/tables", h.listTables)
+	g.POST("/orders", h.createOrder)
+	g.GET("/orders/:id", h.getOrder)
 }
 
 type restaurantDTO struct {

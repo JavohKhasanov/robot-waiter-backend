@@ -12,6 +12,30 @@ import (
 	"github.com/google/uuid"
 )
 
+const getActiveTable = `-- name: GetActiveTable :one
+SELECT id, number, name
+FROM dining_tables
+WHERE restaurant_id = $1 AND id = $2 AND is_active
+`
+
+type GetActiveTableParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+type GetActiveTableRow struct {
+	ID     uuid.UUID
+	Number int32
+	Name   i18n.Text
+}
+
+func (q *Queries) GetActiveTable(ctx context.Context, arg GetActiveTableParams) (GetActiveTableRow, error) {
+	row := q.db.QueryRow(ctx, getActiveTable, arg.RestaurantID, arg.ID)
+	var i GetActiveTableRow
+	err := row.Scan(&i.ID, &i.Number, &i.Name)
+	return i, err
+}
+
 const listActiveTables = `-- name: ListActiveTables :many
 SELECT id, number, name, seats
 FROM dining_tables

@@ -24,6 +24,24 @@ type Restaurant struct {
 	DefaultLocale    string
 	Locales          []string
 	Settings         Settings
+	dayStart         time.Duration
+}
+
+// BusinessDate returns the business day t belongs to, as a UTC midnight
+// date. A restaurant open past midnight keeps one day until DayStartsAt.
+func (r Restaurant) BusinessDate(t time.Time) time.Time {
+	y, m, d := t.In(r.Location).Add(-r.dayStart).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// Locale returns l if the restaurant offers it, otherwise the default.
+func (r Restaurant) Locale(l string) string {
+	for _, have := range r.Locales {
+		if have == l {
+			return l
+		}
+	}
+	return r.DefaultLocale
 }
 
 // Settings are operating parameters stored as jsonb. Missing keys take the
@@ -83,6 +101,10 @@ func (s *Service) Current(ctx context.Context) (Restaurant, error) {
 	if err := json.Unmarshal(r.Settings, &settings); err != nil {
 		return Restaurant{}, fmt.Errorf("restaurant: settings: %w", err)
 	}
+	dayStart, err := parseClock(settings.DayStartsAt)
+	if err != nil {
+		return Restaurant{}, fmt.Errorf("restaurant: day_starts_at: %w", err)
+	}
 
 	return Restaurant{
 		ID:               r.ID,
@@ -93,5 +115,15 @@ func (s *Service) Current(ctx context.Context) (Restaurant, error) {
 		DefaultLocale:    r.DefaultLocale,
 		Locales:          r.Locales,
 		Settings:         settings,
+		dayStart:         dayStart,
 	}, nil
+}
+
+// parseClock reads "HH:MM" as a duration since midnight.
+func parseClock(s string) (time.Duration, error) {
+	t, err := time.Parse("15:04", s)
+	if err != nil {
+		return 0, fmt.Errorf("want HH:MM, got %q", s)
+	}
+	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
 }

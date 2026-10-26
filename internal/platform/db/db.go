@@ -69,7 +69,7 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg.ConnConfig.ConnectTimeout = 5 * time.Second
 	rp := cfg.ConnConfig.RuntimeParams
 	rp["application_name"] = "robot-waiter"
-	rp["statement_timeout"] = "5000"                     // ms
+	rp["statement_timeout"] = "5000"                    // ms
 	rp["idle_in_transaction_session_timeout"] = "15000" // ms
 	rp["timezone"] = "UTC"
 

@@ -3,6 +3,7 @@
 package i18n
 
 import (
+	"database/sql/driver"
 	"encoding/json"
 	"regexp"
 )
@@ -16,6 +17,16 @@ func (t Text) MarshalJSON() ([]byte, error) {
 		return []byte("{}"), nil
 	}
 	return json.Marshal(map[string]string(t))
+}
+
+// Value stores Text as a JSON object. Without it the database driver would
+// write a nil Text as SQL NULL instead of {}.
+func (t Text) Value() (driver.Value, error) {
+	b, err := t.MarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return string(b), nil
 }
 
 // Get returns the text for locale, then fallback, then any non-empty value.

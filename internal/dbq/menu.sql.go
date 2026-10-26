@@ -45,6 +45,51 @@ func (q *Queries) ListActiveCategories(ctx context.Context, restaurantID uuid.UU
 	return items, nil
 }
 
+const listDishesForOrder = `-- name: ListDishesForOrder :many
+SELECT id, name, price, is_available, is_active
+FROM dishes
+WHERE restaurant_id = $1 AND id = ANY ($2::uuid[])
+`
+
+type ListDishesForOrderParams struct {
+	RestaurantID uuid.UUID
+	Ids          []uuid.UUID
+}
+
+type ListDishesForOrderRow struct {
+	ID          uuid.UUID
+	Name        i18n.Text
+	Price       int64
+	IsAvailable bool
+	IsActive    bool
+}
+
+func (q *Queries) ListDishesForOrder(ctx context.Context, arg ListDishesForOrderParams) ([]ListDishesForOrderRow, error) {
+	rows, err := q.db.Query(ctx, listDishesForOrder, arg.RestaurantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDishesForOrderRow{}
+	for rows.Next() {
+		var i ListDishesForOrderRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Price,
+			&i.IsAvailable,
+			&i.IsActive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMenuDishes = `-- name: ListMenuDishes :many
 SELECT d.id, d.category_id, d.name, d.description, d.price, d.prep_minutes,
        d.image_path, d.tags, d.is_available
