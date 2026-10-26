@@ -381,7 +381,7 @@
     { "number": 10, "seats": 4, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
     { "number": 11, "seats": 2, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
     { "number": 12, "seats": 6, "name": { "uz": "Terrasa", "ru": "Терраса", "en": "Terrace" } },
-    { "number": 13, "seats": 8, "name": { "uz": "VIP · Registon", "ru": "VIP · Регистан", "en": "VIP · Registan" } },
-    { "number": 14, "seats": 10, "name": { "uz": "VIP · Bibixonim", "ru": "VIP · Биби-Ханым", "en": "VIP · Bibi-Khanym" } }
+    { "number": 13, "seats": 8, "name": { "uz": "VIP Registon", "ru": "VIP Регистан", "en": "VIP Registan" } },
+    { "number": 14, "seats": 10, "name": { "uz": "VIP Bibixonim", "ru": "VIP Биби-Ханым", "en": "VIP Bibi-Khanym" } }
   ]
 }
