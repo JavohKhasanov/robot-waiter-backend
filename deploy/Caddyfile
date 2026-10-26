@@ -1,0 +1,30 @@
+# Single entry point for a restaurant install: the built frontend plus the
+# API, media and WebSocket on one origin. HTTP on the LAN by default.
+#
+# Wake lock (screen stays on) and some kiosk features need HTTPS. To serve
+# HTTPS with Caddy's own CA, replace ":80" with "https://<server-ip>" and
+# add "tls internal"; then install Caddy's root certificate on each device.
+{
+	auto_https off
+	admin off
+}
+
+:80 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy server:8080
+	}
+	handle /media/* {
+		reverse_proxy server:8080
+	}
+	handle {
+		root * /srv
+		# Hashed build assets never change; index.html must never be cached.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

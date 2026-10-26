@@ -18,6 +18,17 @@ make run        # http://localhost:8080
 `make demo-reset` wipes all orders and events and reloads demo data —
 run it before a demo.
 
+### Demo on one URL
+
+```sh
+make demo        # builds ../robot-waiter-frontend, runs server + Caddy
+```
+
+Open `http://<this-machine>:8088/` on any device on the same network:
+`/guest?table=7` on the robot screen or a tablet, `/kitchen` on the
+kitchen screen. `make demo-seed` resets the data, `make demo-down` stops it.
+For HTTPS (needed for the screen wake lock) see `deploy/Caddyfile`.
+
 > **Demo data.** `seed/demo.json` and the photos in `seed/images/` are for
 > demonstrations only. The photos are stock images (see
 > `seed/images/CREDITS.md`) and must be replaced with the restaurant's own
@@ -35,6 +46,9 @@ internal/
   platform/       config, db (Store.InTx), httpx (server, error envelope), clock, apperr
   restaurant/     settings: currency, timezone, locales, thresholds
   menu/ tables/   services
+  orders/         order lifecycle: idempotent create, state machine, kitchen actions
+  events/         domain events (written in the same tx) and the LISTEN relay
+  realtime/       WebSocket hub and the projector: committed event -> screens
   httpapi/        handlers: parse, validate, call a service, render
   robot/          robot Driver interface (implementations come with trips)
   pos/            POS Connector interface + Noop
@@ -47,13 +61,46 @@ internal/
 2. `make migrate-diff name=<what_changed>` — Atlas writes a new file in `migrations/`.
 3. `make migrate-apply` and `make sqlc`.
 
+## How a change reaches the screens
+
+1. A service changes an order inside `Store.InTx`: row lock, one version
+   bump, status history and `domain_events` rows, `pg_notify` — one
+   transaction. A no-op (two cooks tapping the same button) writes nothing.
+2. Postgres delivers the notification only on commit.
+3. `events.Relay` reads the event and the `realtime.Projector` pushes the
+   order's full current state to `kitchen` and `guest:<order-id>`.
+4. Clients replace their copy when the version is newer. They also reload
+   over REST on every (re)connect and poll slowly, so a lost message costs
+   a refresh, never data.
+
 ## API (current)
 
 ```
-GET /api/health
-GET /api/v1/guest/menu      restaurant meta, categories, dishes (all locales)
-GET /api/v1/guest/tables
-GET /media/*                local images
+GET    /api/health
+GET    /api/v1/guest/menu                         restaurant meta, categories, dishes
+GET    /api/v1/guest/tables
+POST   /api/v1/guest/orders                       Idempotency-Key header required
+GET    /api/v1/guest/orders/:id
+GET    /api/v1/kitchen/orders                     board + urgency thresholds
+POST   /api/v1/kitchen/orders/:id/accept
+POST   /api/v1/kitchen/orders/:id/start
+POST   /api/v1/kitchen/orders/:id/ready
+POST   /api/v1/kitchen/orders/:id/items/:item/ready
+DELETE /api/v1/kitchen/orders/:id/items/:item/ready
+POST   /api/v1/kitchen/orders/:id/cancel          {"reason": "..."}
+GET    /api/v1/ws?channels=kitchen,guest:<id>     WebSocket
+GET    /media/*                                   local images
 ```
 
 Errors always use one shape: `{"error": {"code", "message", "fields"}}`.
+A repeated order with the same `Idempotency-Key` and body returns the first
+order with `200` and `Idempotent-Replayed: true`; a different body is `422`.
+
+> **No authentication yet.** Kitchen endpoints can cancel orders, so this
+> slice must only run on a closed LAN. Staff login and the guest device
+> key come in the next slice.
+
+## Tests
+
+`make test` runs everything; integration tests create a throwaway
+database per test on the Postgres from `make db-up`.

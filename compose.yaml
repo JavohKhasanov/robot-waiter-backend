@@ -1,5 +1,6 @@
 # Local development stack. `make db-up` starts Postgres and applies migrations.
-# The `app` profile also runs the server in a container.
+# The `app` profile also runs the server in a container; the `demo` profile
+# adds Caddy serving the built frontend on one origin (`make demo`).
 name: robot-waiter
 
 services:
@@ -35,20 +36,32 @@ services:
         condition: service_healthy
 
   server:
-    profiles: ["app"]
+    profiles: ["app", "demo"]
     build: .
     environment:
       DATABASE_URL: postgres://robot_waiter:${POSTGRES_PASSWORD:-robot_waiter_dev}@postgres:5432/robot_waiter?sslmode=disable
       HTTP_ADDR: ":8080"
       MEDIA_DIR: /var/lib/robot-waiter/media
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
-    ports:
-      - "8080:8080"
+    # Reached through the web service; publish "8080:8080" here if needed.
+    expose:
+      - "8080"
     volumes:
       - media:/var/lib/robot-waiter/media
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  web:
+    profiles: ["demo"]
+    image: caddy:2.10-alpine
+    ports:
+      - "${DEMO_PORT:-8088}:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${FRONTEND_DIST:-../robot-waiter-frontend/dist}:/srv:ro
+    depends_on:
+      - server
 
 volumes:
   pgdata:
