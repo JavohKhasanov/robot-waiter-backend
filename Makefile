@@ -1,7 +1,13 @@
 -include .env
 export
 
-.PHONY: db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down
+.PHONY: env db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down
+
+env: ## create .env with fresh secrets (keeps an existing .env)
+	@test -f .env && echo ".env exists, leaving it alone" || ( \
+	  sed -e "s#^JWT_SECRET=.*#JWT_SECRET=$$(openssl rand -base64 48 | tr -d '\n')#" \
+	      -e "s#^DEMO_PASSWORD=.*#DEMO_PASSWORD=$$(openssl rand -base64 9 | tr -d '/+=\n')#" \
+	      .env.example > .env && echo "wrote .env" )
 
 db-up: ## start Postgres and apply migrations
 	docker compose up -d postgres
@@ -45,7 +51,7 @@ demo: ## build the frontend and run everything in containers on :8088
 	$(MAKE) demo-seed
 
 demo-seed: ## load (or reload) demo data inside the demo stack
-	docker compose --profile demo exec server /app/seed -reset -data /app/data/demo.json -images /app/data/images
+	docker compose --profile demo exec -e DEMO_PASSWORD server /app/seed -reset -data /app/data/demo.json -images /app/data/images
 
 demo-down:
 	docker compose --profile demo down

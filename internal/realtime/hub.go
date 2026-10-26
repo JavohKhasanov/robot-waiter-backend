@@ -27,8 +27,11 @@ const (
 // GuestChannel carries updates for one order to the guest screen.
 func GuestChannel(orderID uuid.UUID) string { return guestPrefix + orderID.String() }
 
-// validChannel accepts the channels a client may subscribe to. Kitchen
-// access is gated by staff auth in the next slice.
+// IsGuestChannel reports whether ch is a guest:<order-id> channel.
+func IsGuestChannel(ch string) bool { return strings.HasPrefix(ch, guestPrefix) }
+
+// validChannel accepts the channels a client may subscribe to; who may
+// subscribe is the Authorizer's decision.
 func validChannel(ch string) bool {
 	if ch == ChannelKitchen {
 		return true

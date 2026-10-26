@@ -24,6 +24,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
@@ -91,7 +92,7 @@ func run() error {
 	reset := flag.Bool("reset", false, "delete all orders and events before seeding")
 	flag.Parse()
 
-	cfg, err := config.Load()
+	cfg, err := config.LoadTools()
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
@@ -113,6 +114,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	users, password, err := demoUsers()
+	if err != nil {
+		return err
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -130,7 +135,16 @@ func run() error {
 				return err
 			}
 		}
-		return load(ctx, q, restaurantID, data, exp, images)
+		if err := load(ctx, q, restaurantID, data, exp, images); err != nil {
+			return err
+		}
+		for _, u := range users {
+			u.RestaurantID = restaurantID
+			if _, err := q.UpsertUser(ctx, u); err != nil {
+				return fmt.Errorf("upsert user %s: %w", u.Login, err)
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
@@ -142,8 +156,38 @@ func run() error {
 	}
 	slog.Info("seed complete", "restaurant", data.Restaurant.Name, "categories", len(data.Categories),
 		"dishes", dishes, "photos", len(images), "tables", len(data.Tables), "reset", *reset)
+	slog.Info("demo staff accounts: admin (administrator), menejer (manager), oshpaz (cook)", "password", password)
 	slog.Warn(data.Notice)
 	return nil
+}
+
+// demoUsers builds the three demo accounts. Their password comes from
+// DEMO_PASSWORD; without it a random one is generated and printed, so no
+// credential lives in the repository.
+func demoUsers() ([]dbq.UpsertUserParams, string, error) {
+	password := os.Getenv("DEMO_PASSWORD")
+	if password == "" {
+		secret, _, err := auth.NewSecret("")
+		if err != nil {
+			return nil, "", err
+		}
+		password = secret[:12]
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return nil, "", fmt.Errorf("DEMO_PASSWORD: %w", err)
+	}
+	var out []dbq.UpsertUserParams
+	for _, u := range []struct{ login, name, role string }{
+		{"admin", "Administrator", string(auth.RoleAdmin)},
+		{"menejer", "Zal menejeri", string(auth.RoleManager)},
+		{"oshpaz", "Oshpaz", string(auth.RoleCook)},
+	} {
+		out = append(out, dbq.UpsertUserParams{
+			ID: seedID("user", u.login), Name: u.name, Login: u.login, PasswordHash: hash, Role: u.role,
+		})
+	}
+	return out, password, nil
 }
 
 func validate(d seedFile) (exponent int, err error) {

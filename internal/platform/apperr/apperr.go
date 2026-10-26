@@ -5,6 +5,7 @@ package apperr
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 type Kind int
@@ -16,6 +17,12 @@ const (
 	// KindUnprocessable means the request is well formed but breaks a
 	// business rule (e.g. idempotency key reused with a different body).
 	KindUnprocessable
+	// KindUnauthorized: no valid credentials. The client should sign in.
+	KindUnauthorized
+	// KindForbidden: valid credentials, but the role may not do this.
+	KindForbidden
+	// KindRateLimited: too many attempts; see RetryAfter.
+	KindRateLimited
 )
 
 type Error struct {
@@ -24,6 +31,8 @@ type Error struct {
 	Message string
 	Fields  map[string]string
 	Err     error
+	// RetryAfter is set for KindRateLimited.
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string {
@@ -45,6 +54,18 @@ func Conflict(code, message string) *Error {
 
 func Unprocessable(code, message string) *Error {
 	return &Error{Kind: KindUnprocessable, Code: code, Message: message}
+}
+
+func Unauthorized(code, message string) *Error {
+	return &Error{Kind: KindUnauthorized, Code: code, Message: message}
+}
+
+func Forbidden(code, message string) *Error {
+	return &Error{Kind: KindForbidden, Code: code, Message: message}
+}
+
+func RateLimited(retryAfter time.Duration) *Error {
+	return &Error{Kind: KindRateLimited, Code: "too_many_attempts", Message: "too many attempts, try again later", RetryAfter: retryAfter}
 }
 
 // Validation reports per-field problems. Field keys use the JSON names of

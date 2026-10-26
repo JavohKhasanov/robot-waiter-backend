@@ -43,6 +43,9 @@ services:
       HTTP_ADDR: ":8080"
       MEDIA_DIR: /var/lib/robot-waiter/media
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set, run make env}
+      # Only Caddy can reach the server here, so its X-Forwarded-For is trusted.
+      TRUST_PROXY: "true"
     # Reached through the web service; publish "8080:8080" here if needed.
     expose:
       - "8080"

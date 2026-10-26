@@ -147,3 +147,67 @@ CREATE TABLE domain_events (
 
 CREATE INDEX domain_events_aggregate_idx ON domain_events (aggregate_type, aggregate_id, id);
 CREATE INDEX domain_events_restaurant_idx ON domain_events (restaurant_id, occurred_at);
+
+-- Staff accounts. Guests never log in; robot screens use device keys.
+CREATE TABLE users (
+  id            uuid PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  name          text NOT NULL,
+  login         text NOT NULL CHECK (login = lower(login) AND length(login) BETWEEN 3 AND 64),
+  password_hash text NOT NULL,                  -- bcrypt
+  role          text NOT NULL CHECK (role IN ('cook', 'manager', 'admin')),
+  is_active     boolean NOT NULL DEFAULT true,
+  last_login_at timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (restaurant_id, login)
+);
+
+-- One row per refresh token. Rotation creates a new row in the same
+-- family; presenting a revoked token revokes the whole family (theft).
+CREATE TABLE auth_sessions (
+  id           uuid PRIMARY KEY,
+  user_id      uuid NOT NULL REFERENCES users (id),
+  family_id    uuid NOT NULL,
+  refresh_hash bytea NOT NULL UNIQUE,           -- sha256 of the token
+  expires_at   timestamptz NOT NULL,
+  revoked_at   timestamptz,
+  replaced_by  uuid,
+  ip           text,
+  user_agent   text,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX auth_sessions_family_idx ON auth_sessions (family_id);
+
+-- Screens that call the guest API (TZ 10). The key is shown once at
+-- pairing; only its hash is stored.
+CREATE TABLE devices (
+  id            uuid PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  name          text NOT NULL,
+  kind          text NOT NULL CHECK (kind IN ('guest_screen')),
+  key_hash      bytea NOT NULL UNIQUE,          -- sha256 of the key
+  key_prefix    text NOT NULL,                  -- first characters, to recognise a key in lists
+  paired_by     uuid REFERENCES users (id),
+  last_seen_at  timestamptz,
+  revoked_at    timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+-- Who did what to which object (TZ 5.3.6). Append-only.
+CREATE TABLE audit_log (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  user_id       uuid,
+  device_id     uuid,
+  action        text NOT NULL,                  -- auth.login, device.paired, ...
+  object_type   text,
+  object_id     text,
+  old_value     jsonb,
+  new_value     jsonb,
+  ip            text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX audit_log_restaurant_idx ON audit_log (restaurant_id, created_at);

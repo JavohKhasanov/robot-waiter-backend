@@ -11,6 +11,46 @@ import (
 	"github.com/google/uuid"
 )
 
+type AuditLog struct {
+	ID           int64
+	RestaurantID uuid.UUID
+	UserID       *uuid.UUID
+	DeviceID     *uuid.UUID
+	Action       string
+	ObjectType   *string
+	ObjectID     *string
+	OldValue     []byte
+	NewValue     []byte
+	Ip           *string
+	CreatedAt    time.Time
+}
+
+type AuthSession struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	FamilyID    uuid.UUID
+	RefreshHash []byte
+	ExpiresAt   time.Time
+	RevokedAt   *time.Time
+	ReplacedBy  *uuid.UUID
+	Ip          *string
+	UserAgent   *string
+	CreatedAt   time.Time
+}
+
+type Device struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	Name         string
+	Kind         string
+	KeyHash      []byte
+	KeyPrefix    string
+	PairedBy     *uuid.UUID
+	LastSeenAt   *time.Time
+	RevokedAt    *time.Time
+	CreatedAt    time.Time
+}
+
 type DiningTable struct {
 	ID           uuid.UUID
 	RestaurantID uuid.UUID
@@ -122,4 +162,17 @@ type Restaurant struct {
 	Settings      []byte
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type User struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	Name         string
+	Login        string
+	PasswordHash string
+	Role         string
+	IsActive     bool
+	LastLoginAt  *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }

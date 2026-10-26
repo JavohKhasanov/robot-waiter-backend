@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -61,7 +62,7 @@ func TestOrderReachesKitchenOverWebSocket(t *testing.T) {
 	}
 
 	e := echo.New()
-	e.GET("/ws", hub.Handler(ctx, nil))
+	e.GET("/ws", hub.Handler(ctx, realtime.HandlerOptions{Authorize: allowAll}))
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)
 
@@ -124,7 +125,7 @@ func TestHubRoutesByChannel(t *testing.T) {
 	hub := realtime.NewHub(log)
 	e := echo.New()
 	e.HTTPErrorHandler = httpx.ErrorHandler(log)
-	e.GET("/ws", hub.Handler(ctx, nil))
+	e.GET("/ws", hub.Handler(ctx, realtime.HandlerOptions{Authorize: allowAll}))
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)
 	base := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws?channels="
@@ -179,3 +180,5 @@ func waitClients(t *testing.T, hub *realtime.Hub, n int) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+func allowAll(*http.Request, []string) error { return nil }

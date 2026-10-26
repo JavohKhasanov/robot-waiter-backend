@@ -5,11 +5,14 @@ package restaurant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/money"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
@@ -87,8 +90,22 @@ func (s *Service) Current(ctx context.Context) (Restaurant, error) {
 	default:
 		return Restaurant{}, fmt.Errorf("restaurant: %d restaurants found, single-restaurant mode expects one", len(rows))
 	}
-	r := rows[0]
+	return fromRow(rows[0])
+}
 
+// Get returns the restaurant a signed-in user or paired device belongs to.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (Restaurant, error) {
+	row, err := s.store.Q().GetRestaurant(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Restaurant{}, apperr.NotFound("restaurant_not_found", "restaurant not found")
+	}
+	if err != nil {
+		return Restaurant{}, fmt.Errorf("restaurant: get %s: %w", id, err)
+	}
+	return fromRow(row)
+}
+
+func fromRow(r dbq.Restaurant) (Restaurant, error) {
 	loc, err := time.LoadLocation(r.Timezone)
 	if err != nil {
 		return Restaurant{}, fmt.Errorf("restaurant: timezone %q: %w", r.Timezone, err)

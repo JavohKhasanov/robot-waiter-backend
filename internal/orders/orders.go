@@ -79,6 +79,8 @@ type CreateInput struct {
 	Note           string
 	Items          []CreateItem
 	IdempotencyKey string
+	// Actor placed the order; for robot screens the paired device.
+	Actor events.Actor
 }
 
 type CreateItem struct {
@@ -240,9 +242,12 @@ func (s *Service) insert(ctx context.Context, q *dbq.Queries, r restaurant.Resta
 		}
 	}
 
-	actor := events.Actor{Type: events.ActorGuest}
+	actor := in.Actor
+	if actor.Type == "" {
+		actor.Type = events.ActorGuest
+	}
 	if err := q.InsertStatusHistory(ctx, dbq.InsertStatusHistoryParams{
-		OrderID: id, ToStatus: string(StatusNew), ActorType: string(actor.Type),
+		OrderID: id, ToStatus: string(StatusNew), ActorType: string(actor.Type), ActorID: actor.ID,
 	}); err != nil {
 		return Order{}, fmt.Errorf("orders: insert history: %w", err)
 	}

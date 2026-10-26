@@ -6,6 +6,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
@@ -14,19 +16,24 @@ import (
 const maxBodyBytes = 64 << 10
 
 type Deps struct {
-	DB       Pinger
-	MediaDir string
-	Guest    *guest.Handler
-	Kitchen  *kitchen.Handler
-	WS       echo.HandlerFunc
+	DB         Pinger
+	MediaDir   string
+	StaffAuth  authmw.StaffAuthenticator
+	DeviceAuth authmw.DeviceAuthenticator
+	Auth       *authapi.Handler
+	Guest      *guest.Handler
+	Kitchen    *kitchen.Handler
+	WS         echo.HandlerFunc
 }
 
 func Register(e *echo.Echo, d Deps) {
 	e.GET("/api/health", health(d.DB))
 
 	v1 := e.Group("/api/v1", middleware.BodyLimit(maxBodyBytes))
-	d.Guest.Register(v1.Group("/guest"))
-	d.Kitchen.Register(v1.Group("/kitchen"))
+	d.Auth.Register(v1, authmw.Staff(d.StaffAuth))
+	// Robot screens: paired device key. Every staff role works the board.
+	d.Guest.Register(v1.Group("/guest", authmw.Device(d.DeviceAuth)))
+	d.Kitchen.Register(v1.Group("/kitchen", authmw.Staff(d.StaffAuth)))
 	v1.GET("/ws", d.WS)
 
 	e.Static(media.URLPrefix, d.MediaDir, cacheFor("public, max-age=3600"))

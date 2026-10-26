@@ -22,6 +22,9 @@ type Options struct {
 	// NoTimeoutPrefixes lists path prefixes exempt from the request timeout
 	// (long-lived connections such as WebSocket).
 	NoTimeoutPrefixes []string
+	// TrustProxy takes the client IP from X-Forwarded-For sent by a proxy
+	// on a private network; otherwise the TCP peer address is used.
+	TrustProxy bool
 }
 
 func New(log *slog.Logger, opts Options) *echo.Echo {
@@ -29,6 +32,10 @@ func New(log *slog.Logger, opts Options) *echo.Echo {
 		Logger:           log,
 		HTTPErrorHandler: ErrorHandler(log),
 	})
+	e.IPExtractor = echo.ExtractIPDirect()
+	if opts.TrustProxy {
+		e.IPExtractor = echo.ExtractIPFromXFFHeader(echo.TrustPrivateNet(true))
+	}
 
 	e.Use(middleware.Recover())
 	e.Use(middleware.RequestID())
@@ -60,10 +67,13 @@ func New(log *slog.Logger, opts Options) *echo.Echo {
 			return nil
 		},
 	}))
-	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowOrigins: opts.CORSOrigins,
-		AllowHeaders: []string{"Content-Type", "Idempotency-Key", "X-Request-Id"},
-	}))
+	// Same-origin deployments (Caddy, Vite proxy) need no CORS at all.
+	if len(opts.CORSOrigins) > 0 {
+		e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+			AllowOrigins: opts.CORSOrigins,
+			AllowHeaders: []string{"Content-Type", "Authorization", "Idempotency-Key", "X-Device-Key", "X-Request-Id"},
+		}))
+	}
 	e.Use(middleware.ContextTimeoutWithConfig(middleware.ContextTimeoutConfig{
 		Timeout: opts.RequestTimeout,
 		Skipper: func(c *echo.Context) bool {

@@ -7,11 +7,15 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
@@ -56,6 +60,14 @@ func run() error {
 	tablesSvc := tables.NewService(store)
 	ordersSvc := orders.NewService(store, clk)
 
+	tokens, err := auth.NewTokens(cfg.JWTSecret, cfg.AccessTTL, clk)
+	if err != nil {
+		return err
+	}
+	// 5 failed sign-ins per login and IP within 15 minutes (TZ 10).
+	authSvc := auth.NewService(store, tokens, clk, cfg.RefreshTTL, auth.NewLimiter(5, 15*time.Minute))
+	devicesSvc := devices.NewService(store, authSvc, clk)
+
 	// Committed domain events -> realtime push. The relay and the HTTP
 	// server live and stop together.
 	g, gctx := errgroup.WithContext(ctx)
@@ -69,11 +81,23 @@ func run() error {
 		CORSOrigins:       cfg.CORSOrigins,
 		RequestTimeout:    cfg.RequestTimeout,
 		NoTimeoutPrefixes: []string{"/api/v1/ws"},
+		TrustProxy:        cfg.TrustProxy,
 	})
 	httpapi.Register(e, httpapi.Deps{
-		DB:       store,
-		MediaDir: cfg.MediaDir,
-		WS:       hub.Handler(gctx, cfg.CORSOrigins),
+		DB:         store,
+		MediaDir:   cfg.MediaDir,
+		StaffAuth:  authSvc,
+		DeviceAuth: devicesSvc,
+		WS: hub.Handler(gctx, realtime.HandlerOptions{
+			OriginPatterns: cfg.CORSOrigins,
+			Authorize:      httpapi.WSAuthorizer(authSvc, devicesSvc),
+		}),
+		Auth: &authapi.Handler{
+			Auth:         authSvc,
+			Devices:      devicesSvc,
+			Restaurants:  restaurants,
+			CookieSecure: cfg.CookieSecure,
+		},
 		Guest: &guest.Handler{
 			Restaurants: restaurants,
 			Menu:        menuSvc,

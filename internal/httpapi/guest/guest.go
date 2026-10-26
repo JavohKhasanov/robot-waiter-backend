@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
@@ -71,7 +72,7 @@ type menuResponse struct {
 
 func (h *Handler) getMenu(c *echo.Context) error {
 	ctx := c.Request().Context()
-	r, err := h.Restaurants.Current(ctx)
+	r, err := h.Restaurants.Get(ctx, authmw.MustDevice(c).RestaurantID)
 	if err != nil {
 		return err
 	}
@@ -120,7 +121,7 @@ type tableDTO struct {
 
 func (h *Handler) listTables(c *echo.Context) error {
 	ctx := c.Request().Context()
-	r, err := h.Restaurants.Current(ctx)
+	r, err := h.Restaurants.Get(ctx, authmw.MustDevice(c).RestaurantID)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/labstack/echo/v5"
 
@@ -34,6 +35,9 @@ func ErrorHandler(log *slog.Logger) echo.HTTPErrorHandler {
 		}
 
 		status, body := classify(err)
+		if ae, ok := apperr.As(err); ok && ae.RetryAfter > 0 {
+			c.Response().Header().Set("Retry-After", strconv.Itoa(int(ae.RetryAfter.Seconds()+0.999)))
+		}
 		if status >= 500 {
 			log.Error("request failed", "err", err, "path", c.Request().URL.Path,
 				"request_id", c.Response().Header().Get(echo.HeaderXRequestID))
@@ -78,6 +82,12 @@ func statusFor(k apperr.Kind) int {
 		return http.StatusConflict
 	case apperr.KindUnprocessable:
 		return http.StatusUnprocessableEntity
+	case apperr.KindUnauthorized:
+		return http.StatusUnauthorized
+	case apperr.KindForbidden:
+		return http.StatusForbidden
+	case apperr.KindRateLimited:
+		return http.StatusTooManyRequests
 	default:
 		return http.StatusInternalServerError
 	}

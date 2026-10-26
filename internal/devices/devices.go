@@ -1,0 +1,112 @@
+// Package devices pairs robot screens with the server and recognises them
+// on every guest request by their device key (TZ 10).
+package devices
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/audit"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
+)
+
+const (
+	KindGuestScreen = "guest_screen"
+	keyPrefix       = "rwd_"
+	maxNameLen      = 80
+	// last_seen_at is a hint for the admin list; do not write it per request.
+	touchEvery = time.Minute
+)
+
+type Service struct {
+	store *db.Store
+	auth  *auth.Service
+	clock clock.Clock
+}
+
+func NewService(store *db.Store, authSvc *auth.Service, clk clock.Clock) *Service {
+	return &Service{store: store, auth: authSvc, clock: clk}
+}
+
+type Paired struct {
+	Device auth.Device
+	// Key is returned once and never stored in plain form.
+	Key string
+}
+
+// Pair registers a screen. A manager or admin types their credentials on
+// the screen itself; no staff session is left behind on the device.
+func (s *Service) Pair(ctx context.Context, restaurantID uuid.UUID, cr auth.Credentials, name string) (Paired, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
+		return Paired{}, apperr.Validation(map[string]string{"name": fmt.Sprintf("required, at most %d characters", maxNameLen)})
+	}
+	user, err := s.auth.Verify(ctx, restaurantID, cr)
+	if err != nil {
+		return Paired{}, err
+	}
+	if role := auth.Role(user.Role); role != auth.RoleManager && role != auth.RoleAdmin {
+		if err := audit.Record(ctx, s.store.Q(), audit.Entry{
+			RestaurantID: restaurantID, UserID: &user.ID, Action: audit.DevicePairDenied, IP: cr.IP,
+		}); err != nil {
+			return Paired{}, err
+		}
+		return Paired{}, apperr.Forbidden("role_cannot_pair", "only a manager or an administrator can pair a screen")
+	}
+
+	key, hash, err := auth.NewSecret(keyPrefix)
+	if err != nil {
+		return Paired{}, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Paired{}, fmt.Errorf("devices: new id: %w", err)
+	}
+	err = s.store.InTx(ctx, func(q *dbq.Queries) error {
+		if err := q.InsertDevice(ctx, dbq.InsertDeviceParams{
+			ID: id, RestaurantID: restaurantID, Name: name, Kind: KindGuestScreen,
+			KeyHash: hash, KeyPrefix: key[:len(keyPrefix)+6], PairedBy: &user.ID,
+		}); err != nil {
+			return fmt.Errorf("devices: insert: %w", err)
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			RestaurantID: restaurantID, UserID: &user.ID, DeviceID: &id, Action: audit.DevicePaired,
+			ObjectType: "device", ObjectID: id.String(), New: map[string]string{"name": name}, IP: cr.IP,
+		})
+	})
+	if err != nil {
+		return Paired{}, err
+	}
+	return Paired{Device: auth.Device{ID: id, RestaurantID: restaurantID, Name: name}, Key: key}, nil
+}
+
+// Authenticate resolves a device key from a guest request.
+func (s *Service) Authenticate(ctx context.Context, key string) (auth.Device, error) {
+	if !strings.HasPrefix(key, keyPrefix) {
+		return auth.Device{}, apperr.Unauthorized("device_unauthorized", "this screen is not paired")
+	}
+	d, err := s.store.Q().GetActiveDeviceByKeyHash(ctx, auth.HashSecret(key))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return auth.Device{}, apperr.Unauthorized("device_unauthorized", "this screen is not paired")
+	}
+	if err != nil {
+		return auth.Device{}, fmt.Errorf("devices: lookup: %w", err)
+	}
+	if d.LastSeenAt == nil || s.clock.Now().Sub(*d.LastSeenAt) > touchEvery {
+		if err := s.store.Q().TouchDevice(ctx, d.ID); err != nil {
+			return auth.Device{}, fmt.Errorf("devices: touch: %w", err)
+		}
+	}
+	return auth.Device{ID: d.ID, RestaurantID: d.RestaurantID, Name: d.Name}, nil
+}

@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -18,13 +19,28 @@ const (
 	writeTimeout = 5 * time.Second
 )
 
+// Authorizer decides whether a request may subscribe to channels. It runs
+// before the upgrade, so a refusal is a plain HTTP error.
+type Authorizer func(r *http.Request, channels []string) error
+
+type HandlerOptions struct {
+	OriginPatterns []string
+	Authorize      Authorizer
+}
+
 // Handler upgrades GET /api/v1/ws?channels=kitchen,guest:<order-id>.
 // appCtx ends on server shutdown, which closes every socket: http.Server
 // does not track hijacked connections.
-func (h *Hub) Handler(appCtx context.Context, originPatterns []string) echo.HandlerFunc {
+func (h *Hub) Handler(appCtx context.Context, opts HandlerOptions) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		channels, err := parseChannels(c.QueryParam("channels"))
 		if err != nil {
+			return err
+		}
+		if opts.Authorize == nil {
+			return errors.New("realtime: no authorizer configured")
+		}
+		if err := opts.Authorize(c.Request(), channels); err != nil {
 			return err
 		}
 
@@ -38,7 +54,7 @@ func (h *Hub) Handler(appCtx context.Context, originPatterns []string) echo.Hand
 			h.log.Debug("realtime: clear write deadline", "err", err)
 		}
 
-		conn, err := websocket.Accept(c.Response(), c.Request(), &websocket.AcceptOptions{OriginPatterns: originPatterns})
+		conn, err := websocket.Accept(c.Response(), c.Request(), &websocket.AcceptOptions{OriginPatterns: opts.OriginPatterns})
 		if err != nil {
 			// Accept has already written the HTTP error response.
 			h.log.Info("realtime: upgrade refused", "err", err)

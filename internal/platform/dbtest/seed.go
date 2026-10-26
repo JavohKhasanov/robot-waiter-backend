@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
@@ -61,4 +62,20 @@ func Seed(t *testing.T, store *db.Store) Fixture {
 		t.Fatalf("dbtest: seed: %v", err)
 	}
 	return f
+}
+
+// SeedUser adds a staff account and returns its id.
+func SeedUser(t *testing.T, store *db.Store, restaurantID uuid.UUID, login, role, password string) uuid.UUID {
+	t.Helper()
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		t.Fatalf("dbtest: hash: %v", err)
+	}
+	u, err := store.Q().UpsertUser(context.Background(), dbq.UpsertUserParams{
+		ID: uuid.New(), RestaurantID: restaurantID, Name: login, Login: login, PasswordHash: hash, Role: role,
+	})
+	if err != nil {
+		t.Fatalf("dbtest: seed user: %v", err)
+	}
+	return u.ID
 }

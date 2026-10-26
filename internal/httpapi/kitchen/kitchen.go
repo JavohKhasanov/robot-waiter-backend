@@ -1,7 +1,5 @@
-// Package kitchen serves the kitchen board.
-//
-// Staff authentication arrives in the next slice; until then actions are
-// recorded as an anonymous staff member and the API must stay on the LAN.
+// Package kitchen serves the kitchen board. Every route needs a signed-in
+// staff member, recorded as the actor of each change.
 package kitchen
 
 import (
@@ -12,7 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/httpio"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/view"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
@@ -50,7 +50,7 @@ type thresholdsDTO struct {
 
 func (h *Handler) list(c *echo.Context) error {
 	ctx := c.Request().Context()
-	r, err := h.Restaurants.Current(ctx)
+	r, err := h.Restaurants.Get(ctx, authmw.MustStaff(c).RestaurantID)
 	if err != nil {
 		return err
 	}
@@ -69,8 +69,9 @@ func (h *Handler) list(c *echo.Context) error {
 	return c.JSON(http.StatusOK, resp)
 }
 
-// staffActor is the actor until staff log in (slice 2 adds the user id).
-var staffActor = events.Actor{Type: events.ActorStaff}
+func actor(st auth.Staff) events.Actor {
+	return events.Actor{Type: events.ActorStaff, ID: &st.UserID}
+}
 
 type orderAction = func(ctx context.Context, restaurantID, id uuid.UUID, actor events.Actor) (orders.Order, error)
 
@@ -80,12 +81,8 @@ func (h *Handler) action(fn orderAction) echo.HandlerFunc {
 		if err != nil {
 			return err
 		}
-		ctx := c.Request().Context()
-		r, err := h.Restaurants.Current(ctx)
-		if err != nil {
-			return err
-		}
-		o, err := fn(ctx, r.ID, id, staffActor)
+		st := authmw.MustStaff(c)
+		o, err := fn(c.Request().Context(), st.RestaurantID, id, actor(st))
 		if err != nil {
 			return err
 		}
@@ -103,16 +100,12 @@ func (h *Handler) itemReady(ready bool) echo.HandlerFunc {
 		if err != nil {
 			return err
 		}
-		ctx := c.Request().Context()
-		r, err := h.Restaurants.Current(ctx)
-		if err != nil {
-			return err
-		}
 		mark := h.Orders.UnmarkItemReady
 		if ready {
 			mark = h.Orders.MarkItemReady
 		}
-		o, err := mark(ctx, r.ID, id, itemID, staffActor)
+		st := authmw.MustStaff(c)
+		o, err := mark(c.Request().Context(), st.RestaurantID, id, itemID, actor(st))
 		if err != nil {
 			return err
 		}
@@ -133,12 +126,8 @@ func (h *Handler) cancel(c *echo.Context) error {
 	if err := httpio.DecodeJSON(c, &req); err != nil {
 		return err
 	}
-	ctx := c.Request().Context()
-	r, err := h.Restaurants.Current(ctx)
-	if err != nil {
-		return err
-	}
-	o, err := h.Orders.Cancel(ctx, r.ID, id, req.Reason, staffActor)
+	st := authmw.MustStaff(c)
+	o, err := h.Orders.Cancel(c.Request().Context(), st.RestaurantID, id, req.Reason, actor(st))
 	if err != nil {
 		return err
 	}

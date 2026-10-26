@@ -7,7 +7,30 @@ package dbq
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
+
+const getRestaurant = `-- name: GetRestaurant :one
+SELECT id, name, currency, timezone, default_locale, locales, settings, created_at, updated_at FROM restaurants WHERE id = $1
+`
+
+func (q *Queries) GetRestaurant(ctx context.Context, id uuid.UUID) (Restaurant, error) {
+	row := q.db.QueryRow(ctx, getRestaurant, id)
+	var i Restaurant
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Currency,
+		&i.Timezone,
+		&i.DefaultLocale,
+		&i.Locales,
+		&i.Settings,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
 
 const listRestaurants = `-- name: ListRestaurants :many
 SELECT id, name, currency, timezone, default_locale, locales, settings, created_at, updated_at FROM restaurants
