@@ -20,11 +20,11 @@ Attribution is given anyway. Files: `dishes/<slug>.jpg` (1280×960) and
 | Dish | Source | Photo | Author |
 |---|---|---|---|
 | `toshkent-oshi` | Unsplash | [a-plate-of-food-with-meat-rice-and-tomatoes-a85Px4ZCSK4](https://unsplash.com/photos/a-plate-of-food-with-meat-rice-and-tomatoes-a85Px4ZCSK4) | [otabek xatipov](https://unsplash.com/@arrogant_7007) |
-| `lagmon` | Unsplash | [a-plate-of-spaghetti-with-tomato-sauce-and-parsley-Z1CvU0OLC4s](https://unsplash.com/photos/a-plate-of-spaghetti-with-tomato-sauce-and-parsley-Z1CvU0OLC4s) | [otabek xatipov](https://unsplash.com/@arrogant_7007) |
+| `lagmon` | Pexels | [delicious-stir-fried-asian-noodles-on-ceramic-plate-37737008](https://www.pexels.com/photo/delicious-stir-fried-asian-noodles-on-ceramic-plate-37737008/) | [Betül](https://www.pexels.com/@betul-341981540/) |
 | `manti` | Unsplash | [white-pastry-on-black-plate-VdcAnwXHr9U](https://unsplash.com/photos/white-pastry-on-black-plate-VdcAnwXHr9U) | [Tamara Malaniy](https://unsplash.com/@tamarushphotos) |
 | `chuchvara` | Unsplash | [white-round-ceramic-bowl-with-white-and-brown-food-dTyqc0pHOug](https://unsplash.com/photos/white-round-ceramic-bowl-with-white-and-brown-food-dTyqc0pHOug) | [David Foodphototasty](https://unsplash.com/@phototastyfood) |
 | `shurva` | Unsplash | [a-bowl-of-stew-with-potatoes-carrots-and-meat-WgrOML7JhSU](https://unsplash.com/photos/a-bowl-of-stew-with-potatoes-carrots-and-meat-WgrOML7JhSU) | [nilufar nattaq](https://unsplash.com/@nillufar) |
-| `dimlama` | Unsplash | [a-bowl-of-food-y_7KLDoPlAc](https://unsplash.com/photos/a-bowl-of-food-y_7KLDoPlAc) | [Laura Ohlman](https://unsplash.com/@ohlmanphotography) |
+| `dimlama` | Pexels | [a-baked-dish-in-a-pot-16699417](https://www.pexels.com/photo/a-baked-dish-in-a-pot-16699417/) | [Marcelo Verfe](https://www.pexels.com/@marceloverfe/) |
 | `shashlik-qoy` | Unsplash | [a-bunch-of-meat-is-cooking-on-a-grill-T7iPe8gdNJ8](https://unsplash.com/photos/a-bunch-of-meat-is-cooking-on-a-grill-T7iPe8gdNJ8) | [Евгений Шевченко](https://unsplash.com/@joneshevchenko) |
 | `lula-kabob` | Unsplash | [cooked-meat-with-sliced-lemon-on-white-ceramic-plate-Giu791_4pqE](https://unsplash.com/photos/cooked-meat-with-sliced-lemon-on-white-ceramic-plate-Giu791_4pqE) | [engin akyurt](https://unsplash.com/@enginakyurt) |
 | `tovuq-shashlik` | Unsplash | [grilled-meat-with-white-sauce-7b8eGUOBbGE](https://unsplash.com/photos/grilled-meat-with-white-sauce-7b8eGUOBbGE) | [Artem Beliaikin](https://unsplash.com/@belart84) |

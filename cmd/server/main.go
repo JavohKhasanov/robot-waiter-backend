@@ -8,6 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"golang.org/x/sync/errgroup"
+
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
@@ -17,6 +20,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/config"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
 )
@@ -52,6 +56,15 @@ func run() error {
 	tablesSvc := tables.NewService(store)
 	ordersSvc := orders.NewService(store, clk)
 
+	// Committed domain events -> realtime push. The relay and the HTTP
+	// server live and stop together.
+	g, gctx := errgroup.WithContext(ctx)
+	hub := realtime.NewHub(log)
+	projector := realtime.NewProjector(hub, ordersSvc, log)
+	relay := events.NewRelay(pool.Config().ConnConfig, log)
+	relay.Subscribe(projector.Handle)
+	relay.OnReconnect(projector.Resync)
+
 	e := httpx.New(log, httpx.Options{
 		CORSOrigins:       cfg.CORSOrigins,
 		RequestTimeout:    cfg.RequestTimeout,
@@ -60,6 +73,7 @@ func run() error {
 	httpapi.Register(e, httpapi.Deps{
 		DB:       store,
 		MediaDir: cfg.MediaDir,
+		WS:       hub.Handler(gctx, cfg.CORSOrigins),
 		Guest: &guest.Handler{
 			Restaurants: restaurants,
 			Menu:        menuSvc,
@@ -74,7 +88,9 @@ func run() error {
 		},
 	})
 
-	return httpx.Serve(ctx, log, cfg.HTTPAddr, e, cfg.ShutdownTimeout)
+	g.Go(func() error { return relay.Run(gctx) })
+	g.Go(func() error { return httpx.Serve(gctx, log, cfg.HTTPAddr, e, cfg.ShutdownTimeout) })
+	return g.Wait()
 }
 
 func newLogger(cfg config.Config) *slog.Logger {

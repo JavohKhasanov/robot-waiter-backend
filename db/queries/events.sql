@@ -15,3 +15,7 @@ SELECT * FROM domain_events WHERE id = $1;
 SELECT * FROM domain_events
 WHERE aggregate_type = $1 AND aggregate_id = $2
 ORDER BY id;
+
+-- name: ListenDomainEvents :exec
+-- Run on a dedicated connection held by the relay.
+LISTEN domain_events;

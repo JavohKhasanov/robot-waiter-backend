@@ -109,6 +109,16 @@ func (q *Queries) ListAggregateEvents(ctx context.Context, arg ListAggregateEven
 	return items, nil
 }
 
+const listenDomainEvents = `-- name: ListenDomainEvents :exec
+LISTEN domain_events
+`
+
+// Run on a dedicated connection held by the relay.
+func (q *Queries) ListenDomainEvents(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, listenDomainEvents)
+	return err
+}
+
 const notifyDomainEvent = `-- name: NotifyDomainEvent :exec
 SELECT pg_notify('domain_events', $1::text)
 `

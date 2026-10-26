@@ -11,7 +11,6 @@ import (
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
-	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
@@ -24,59 +23,23 @@ var (
 	tashkent  = mustLoc("Asia/Tashkent")
 	morning   = time.Date(2026, 10, 26, 10, 0, 0, 0, tashkent)
 	staff     = events.Actor{Type: events.ActorStaff}
-	plovPrice = int64(6_500_000)
-	teaPrice  = int64(1_200_000)
+	plovPrice = dbtest.PlovPrice
+	teaPrice  = dbtest.TeaPrice
 )
 
 type fixture struct {
-	store      *db.Store
-	r          restaurant.Restaurant
-	table      uuid.UUID
-	plov, tea  uuid.UUID
-	soldOut    uuid.UUID
-	svc        *orders.Service
-	restaurant *restaurant.Service
+	dbtest.Fixture
+	store *db.Store
+	r     restaurant.Restaurant
+	svc   *orders.Service
 }
 
 func setup(t *testing.T, now time.Time) fixture {
 	t.Helper()
-	ctx := context.Background()
 	store := dbtest.New(t)
-	f := fixture{
-		store: store, table: uuid.New(), plov: uuid.New(), tea: uuid.New(), soldOut: uuid.New(),
-		restaurant: restaurant.NewService(store),
-	}
-	rid := uuid.New()
-	cat := uuid.New()
-	err := store.InTx(ctx, func(q *dbq.Queries) error {
-		if err := q.UpsertRestaurant(ctx, dbq.UpsertRestaurantParams{
-			ID: rid, Name: "Test", Currency: "UZS", Timezone: "Asia/Tashkent",
-			DefaultLocale: "uz", Locales: []string{"uz", "ru"}, Settings: []byte(`{"day_starts_at":"04:00"}`),
-		}); err != nil {
-			return err
-		}
-		if err := q.UpsertCategory(ctx, dbq.UpsertCategoryParams{ID: cat, RestaurantID: rid, Name: i18n.Text{"uz": "Taomlar"}}); err != nil {
-			return err
-		}
-		for _, d := range []struct {
-			id        uuid.UUID
-			name      string
-			price     int64
-			available bool
-		}{{f.plov, "Osh", plovPrice, true}, {f.tea, "Choy", teaPrice, true}, {f.soldOut, "Dimlama", 5_500_000, false}} {
-			if err := q.UpsertDish(ctx, dbq.UpsertDishParams{
-				ID: d.id, RestaurantID: rid, CategoryID: cat, Name: i18n.Text{"uz": d.name},
-				Price: d.price, Tags: []string{}, IsAvailable: d.available,
-			}); err != nil {
-				return err
-			}
-		}
-		return q.UpsertTable(ctx, dbq.UpsertTableParams{ID: f.table, RestaurantID: rid, Number: 7, Name: i18n.Text{"uz": "Zal"}})
-	})
-	if err != nil {
-		t.Fatalf("fixture: %v", err)
-	}
-	f.r, err = f.restaurant.Current(ctx)
+	f := fixture{Fixture: dbtest.Seed(t, store), store: store}
+	var err error
+	f.r, err = restaurant.NewService(store).Current(context.Background())
 	if err != nil {
 		t.Fatalf("fixture: restaurant: %v", err)
 	}
@@ -86,12 +49,12 @@ func setup(t *testing.T, now time.Time) fixture {
 
 func (f fixture) input(key string) orders.CreateInput {
 	return orders.CreateInput{
-		TableID:        f.table,
+		TableID:        f.Table,
 		Locale:         "uz",
 		IdempotencyKey: key,
 		Items: []orders.CreateItem{
-			{DishID: f.plov, Quantity: 2, Note: "piyozsiz"},
-			{DishID: f.tea, Quantity: 1},
+			{DishID: f.Plov, Quantity: 2, Note: "piyozsiz"},
+			{DishID: f.Tea, Quantity: 1},
 		},
 	}
 }
@@ -225,14 +188,14 @@ func TestCreateRejectsUnavailableDishAndBadInput(t *testing.T) {
 	ctx := context.Background()
 
 	in := f.input("key-soldout-01")
-	in.Items = append(in.Items, orders.CreateItem{DishID: f.soldOut, Quantity: 1})
+	in.Items = append(in.Items, orders.CreateItem{DishID: f.SoldOut, Quantity: 1})
 	_, _, err := f.svc.Create(ctx, f.r, in)
 	if e, ok := apperr.As(err); !ok || e.Kind != apperr.KindValidation || e.Fields["items[2].dish_id"] == "" {
 		t.Errorf("sold-out dish: err = %v, want validation on items[2].dish_id", err)
 	}
 
 	bad := f.input("short")
-	bad.Items = []orders.CreateItem{{DishID: f.plov, Quantity: 0}}
+	bad.Items = []orders.CreateItem{{DishID: f.Plov, Quantity: 0}}
 	_, _, err = f.svc.Create(ctx, f.r, bad)
 	e, ok := apperr.As(err)
 	if !ok || e.Fields["idempotency_key"] == "" || e.Fields["items[0].quantity"] == "" {

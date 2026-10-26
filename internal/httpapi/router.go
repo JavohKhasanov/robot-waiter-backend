@@ -18,6 +18,7 @@ type Deps struct {
 	MediaDir string
 	Guest    *guest.Handler
 	Kitchen  *kitchen.Handler
+	WS       echo.HandlerFunc
 }
 
 func Register(e *echo.Echo, d Deps) {
@@ -26,6 +27,7 @@ func Register(e *echo.Echo, d Deps) {
 	v1 := e.Group("/api/v1", middleware.BodyLimit(maxBodyBytes))
 	d.Guest.Register(v1.Group("/guest"))
 	d.Kitchen.Register(v1.Group("/kitchen"))
+	v1.GET("/ws", d.WS)
 
 	e.Static(media.URLPrefix, d.MediaDir, cacheFor("public, max-age=3600"))
 }

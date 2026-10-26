@@ -30,6 +30,10 @@ func (s *Store) Q() *dbq.Queries { return s.q }
 
 func (s *Store) Ping(ctx context.Context) error { return s.pool.Ping(ctx) }
 
+// ConnConfig returns a copy of the connection settings, for components
+// that need a dedicated connection (LISTEN).
+func (s *Store) ConnConfig() *pgx.ConnConfig { return s.pool.Config().ConnConfig }
+
 // InTx runs fn in one transaction. It commits when fn returns nil and rolls
 // back otherwise, including on panic.
 func (s *Store) InTx(ctx context.Context, fn func(q *dbq.Queries) error) (err error) {
