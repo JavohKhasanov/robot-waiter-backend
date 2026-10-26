@@ -12,6 +12,9 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 )
 
+// statusClientClosed is nginx's code for a request the client abandoned.
+const statusClientClosed = 499
+
 // ErrorBody is the single error shape every endpoint returns.
 type ErrorBody struct {
 	Error ErrorDetail `json:"error"`
@@ -66,6 +69,11 @@ func classify(err error) (int, ErrorBody) {
 		return status, ErrorBody{ErrorDetail{Code: codeForStatus(status), Message: http.StatusText(status)}}
 	}
 
+	// The client went away (navigated, closed the tab). Nothing failed on
+	// our side; 499 keeps it out of the error log.
+	if errors.Is(err, context.Canceled) {
+		return statusClientClosed, ErrorBody{ErrorDetail{Code: "client_closed", Message: "client closed the request"}}
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return http.StatusServiceUnavailable, ErrorBody{ErrorDetail{Code: "timeout", Message: "request timed out"}}
 	}
