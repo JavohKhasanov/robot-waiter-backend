@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/audit"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/config"
@@ -146,31 +147,15 @@ func runFleet(cmd string, args []string) error {
 }
 
 func addRobot(ctx context.Context, store *db.Store, svc *robots.Service, restaurantID uuid.UUID, name, driver, addr, serial string, trays int) error {
-	if driver != robots.DriverAutoxingLocal && driver != robots.DriverFake {
-		return errors.New("-driver must be autoxing_local or fake")
-	}
-	if driver == robots.DriverFake {
-		addr = "" // a simulated robot has no address
-	}
 	if driver == robots.DriverAutoxingLocal && addr == "" {
 		return errors.New("set ROBOT_ADDR in .env or pass -addr 192.168.x.x")
 	}
-	if trays < 1 || trays > 8 {
-		return errors.New("-trays must be 1-8")
-	}
-	row, err := store.Q().UpsertRobot(ctx, dbq.UpsertRobotParams{
-		ID: uuid.Must(uuid.NewV7()), RestaurantID: restaurantID, Name: name, Driver: driver,
-		Address: optional(addr), Serial: optional(serial), Trays: int32(trays),
-	})
+	row, err := svc.Add(ctx, audit.By{RestaurantID: restaurantID}, robots.AddInput{Name: name, Driver: driver, Address: addr, Serial: serial, Trays: trays})
 	if err != nil {
 		return fmt.Errorf("save robot: %w", err)
 	}
 	fmt.Printf("saved robot %s (%s, %d trays)\n", row.Name, row.Driver, row.Trays)
-	r, err := svc.Get(ctx, restaurantID, row.ID)
-	if err != nil {
-		return err
-	}
-	if err := syncRobot(ctx, svc, r); err != nil {
+	if err := syncRobot(ctx, svc, row); err != nil {
 		fmt.Printf("points not synced yet (%v); run: rwctl robot sync -name %s\n", err, name)
 	}
 	return nil

@@ -37,10 +37,12 @@ type Robot struct {
 	Name           string
 	Driver         string
 	Address        string
+	Serial         string
 	Trays          int
 	MapID          string
 	KitchenPointID string
 	HomePointID    string
+	Active         bool
 }
 
 type Service struct {
@@ -271,8 +273,9 @@ func (s *Service) CheckCanMove(ctx context.Context, r Robot) error {
 
 func fromRow(r dbq.Robot) Robot {
 	return Robot{
-		ID: r.ID, Name: r.Name, Driver: r.Driver, Address: deref(r.Address), Trays: int(r.Trays),
+		ID: r.ID, Name: r.Name, Driver: r.Driver, Address: deref(r.Address), Serial: deref(r.Serial), Trays: int(r.Trays),
 		MapID: deref(r.MapID), KitchenPointID: deref(r.KitchenPointID), HomePointID: deref(r.HomePointID),
+		Active: r.IsActive,
 	}
 }
 

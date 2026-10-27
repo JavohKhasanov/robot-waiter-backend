@@ -36,6 +36,73 @@ func (q *Queries) GetActiveTable(ctx context.Context, arg GetActiveTableParams) 
 	return i, err
 }
 
+const getTable = `-- name: GetTable :one
+SELECT id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 AND id = $2
+`
+
+type GetTableParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) GetTable(ctx context.Context, arg GetTableParams) (DiningTable, error) {
+	row := q.db.QueryRow(ctx, getTable, arg.RestaurantID, arg.ID)
+	var i DiningTable
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Number,
+		&i.Name,
+		&i.Seats,
+		&i.RobotPointID,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertTable = `-- name: InsertTable :one
+INSERT INTO dining_tables (id, restaurant_id, number, name, seats, robot_point_id, is_active)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at
+`
+
+type InsertTableParams struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	Number       int32
+	Name         i18n.Text
+	Seats        *int32
+	RobotPointID *string
+	IsActive     bool
+}
+
+func (q *Queries) InsertTable(ctx context.Context, arg InsertTableParams) (DiningTable, error) {
+	row := q.db.QueryRow(ctx, insertTable,
+		arg.ID,
+		arg.RestaurantID,
+		arg.Number,
+		arg.Name,
+		arg.Seats,
+		arg.RobotPointID,
+		arg.IsActive,
+	)
+	var i DiningTable
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Number,
+		&i.Name,
+		&i.Seats,
+		&i.RobotPointID,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listActiveTables = `-- name: ListActiveTables :many
 SELECT id, number, name, seats
 FROM dining_tables
@@ -73,4 +140,142 @@ func (q *Queries) ListActiveTables(ctx context.Context, restaurantID uuid.UUID) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const listAllTables = `-- name: ListAllTables :many
+SELECT id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 ORDER BY number
+`
+
+func (q *Queries) ListAllTables(ctx context.Context, restaurantID uuid.UUID) ([]DiningTable, error) {
+	rows, err := q.db.Query(ctx, listAllTables, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DiningTable{}
+	for rows.Next() {
+		var i DiningTable
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.Number,
+			&i.Name,
+			&i.Seats,
+			&i.RobotPointID,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRestaurantPoints = `-- name: ListRestaurantPoints :many
+SELECT r.id AS robot_id, r.name AS robot_name, p.point_id, p.name, p.kind
+FROM robot_points p JOIN robots r ON r.id = p.robot_id
+WHERE r.restaurant_id = $1 AND r.is_active
+ORDER BY r.name, p.name
+`
+
+type ListRestaurantPointsRow struct {
+	RobotID   uuid.UUID
+	RobotName string
+	PointID   string
+	Name      string
+	Kind      string
+}
+
+// Points tables can be put on: every point of every active robot.
+func (q *Queries) ListRestaurantPoints(ctx context.Context, restaurantID uuid.UUID) ([]ListRestaurantPointsRow, error) {
+	rows, err := q.db.Query(ctx, listRestaurantPoints, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRestaurantPointsRow{}
+	for rows.Next() {
+		var i ListRestaurantPointsRow
+		if err := rows.Scan(
+			&i.RobotID,
+			&i.RobotName,
+			&i.PointID,
+			&i.Name,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const robotPointExists = `-- name: RobotPointExists :one
+SELECT EXISTS (
+  SELECT 1 FROM robot_points p JOIN robots r ON r.id = p.robot_id
+  WHERE r.restaurant_id = $1 AND p.point_id = $2
+)
+`
+
+type RobotPointExistsParams struct {
+	RestaurantID uuid.UUID
+	PointID      string
+}
+
+// Whether any robot of the restaurant has the point on its synced map.
+func (q *Queries) RobotPointExists(ctx context.Context, arg RobotPointExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, robotPointExists, arg.RestaurantID, arg.PointID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const updateTable = `-- name: UpdateTable :one
+UPDATE dining_tables SET
+  number = $3, name = $4, seats = $5, robot_point_id = $6, is_active = $7, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at
+`
+
+type UpdateTableParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	Number       int32
+	Name         i18n.Text
+	Seats        *int32
+	RobotPointID *string
+	IsActive     bool
+}
+
+func (q *Queries) UpdateTable(ctx context.Context, arg UpdateTableParams) (DiningTable, error) {
+	row := q.db.QueryRow(ctx, updateTable,
+		arg.RestaurantID,
+		arg.ID,
+		arg.Number,
+		arg.Name,
+		arg.Seats,
+		arg.RobotPointID,
+		arg.IsActive,
+	)
+	var i DiningTable
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Number,
+		&i.Name,
+		&i.Seats,
+		&i.RobotPointID,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

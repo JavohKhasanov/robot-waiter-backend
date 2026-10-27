@@ -6,6 +6,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/admin"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
@@ -23,6 +25,7 @@ type Deps struct {
 	Auth       *authapi.Handler
 	Guest      *guest.Handler
 	Kitchen    *kitchen.Handler
+	Admin      *admin.Handler
 	WS         echo.HandlerFunc
 }
 
@@ -34,6 +37,11 @@ func Register(e *echo.Echo, d Deps) {
 	// Robot screens: paired device key. Every staff role works the board.
 	d.Guest.Register(v1.Group("/guest", authmw.Device(d.DeviceAuth)))
 	d.Kitchen.Register(v1.Group("/kitchen", authmw.Staff(d.StaffAuth)))
+	if d.Admin != nil {
+		d.Admin.Register(v1.Group("/admin", authmw.Staff(d.StaffAuth, auth.RoleManager, auth.RoleAdmin)))
+		// A photo needs more room than the JSON limit above.
+		d.Admin.RegisterUploads(e.Group("/api/v1/admin", middleware.BodyLimit(media.MaxUploadBytes+64<<10), authmw.Staff(d.StaffAuth, auth.RoleAdmin)))
+	}
 	v1.GET("/ws", d.WS)
 
 	e.Static(media.URLPrefix, d.MediaDir, cacheFor("public, max-age=3600"))

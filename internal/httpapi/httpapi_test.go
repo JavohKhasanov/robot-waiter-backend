@@ -19,6 +19,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/admin"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
@@ -30,6 +31,8 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
 )
 
@@ -50,6 +53,7 @@ func newAPI(t *testing.T) *api {
 	fx := dbtest.Seed(t, store)
 	dbtest.SeedUser(t, store, fx.RestaurantID, "oshpaz", "cook", password)
 	dbtest.SeedUser(t, store, fx.RestaurantID, "menejer", "manager", password)
+	dbtest.SeedUser(t, store, fx.RestaurantID, "admin", "admin", password)
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clk := clock.System{}
@@ -61,16 +65,22 @@ func newAPI(t *testing.T) *api {
 	devSvc := devices.NewService(store, authSvc, clk)
 	restaurants := restaurant.NewService(store)
 	ordersSvc := orders.NewService(store, clk)
+	menuSvc, tablesSvc := menu.NewService(store), tables.NewService(store)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
+	mediaDir := t.TempDir()
 	e := httpx.New(log, httpx.Options{RequestTimeout: 10 * time.Second, NoTimeoutPrefixes: []string{"/api/v1/ws"}})
 	httpapi.Register(e, httpapi.Deps{
-		DB: store, MediaDir: t.TempDir(), StaffAuth: authSvc, DeviceAuth: devSvc,
+		DB: store, MediaDir: mediaDir, StaffAuth: authSvc, DeviceAuth: devSvc,
 		Auth:    &authapi.Handler{Auth: authSvc, Devices: devSvc, Restaurants: restaurants, CookieSecure: "auto"},
-		Guest:   &guest.Handler{Restaurants: restaurants, Menu: menu.NewService(store), Tables: tables.NewService(store), Orders: ordersSvc, Clock: clk},
+		Guest:   &guest.Handler{Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Orders: ordersSvc, Clock: clk},
 		Kitchen: &kitchen.Handler{Restaurants: restaurants, Orders: ordersSvc, Clock: clk},
-		WS:      realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
+		Admin: &admin.Handler{
+			Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Staff: staff.NewService(store),
+			Robots: robots.NewService(store, clk), Devices: devSvc, MediaDir: mediaDir,
+		},
+		WS: realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
 	})
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)

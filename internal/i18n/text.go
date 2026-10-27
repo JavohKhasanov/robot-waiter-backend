@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"regexp"
+	"strings"
 )
 
 // Text maps a locale ("uz", "ru", "en") to a string.
@@ -43,6 +44,17 @@ func (t Text) Get(locale, fallback string) string {
 		}
 	}
 	return ""
+}
+
+// Clean trims every value and keeps only the given locales with text.
+func (t Text) Clean(locales []string) Text {
+	out := Text{}
+	for _, l := range locales {
+		if v := strings.TrimSpace(t[l]); v != "" {
+			out[l] = v
+		}
+	}
+	return out
 }
 
 // Has reports whether t has a non-empty value for locale.

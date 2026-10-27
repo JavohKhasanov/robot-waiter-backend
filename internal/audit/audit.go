@@ -22,7 +22,36 @@ const (
 	DevicePairDenied  = "device.pair_denied"
 	UserSaved         = "user.saved"
 	UserActiveChanged = "user.active_changed"
+	UserPasswordSet   = "user.password_set"
+	DeviceRevoked     = "device.revoked"
+
+	// Admin panel (TZ 5.3).
+	CategorySaved   = "menu.category_saved"
+	DishSaved       = "menu.dish_saved"
+	DishAvailable   = "menu.dish_availability"
+	DishImageSet    = "menu.dish_image"
+	MenuReordered   = "menu.reordered"
+	TableSaved      = "table.saved"
+	RobotSaved      = "robot.saved"
+	RobotPointsSync = "robot.points_synced"
+	SettingsSaved   = "settings.saved"
 )
+
+// By is who makes an admin change and from where. UserID is nil for the
+// command line tools.
+type By struct {
+	RestaurantID uuid.UUID
+	UserID       *uuid.UUID
+	IP           string
+}
+
+// Entry describes a change by b to one object.
+func (b By) Entry(action, objectType, objectID string, old, new any) Entry {
+	return Entry{
+		RestaurantID: b.RestaurantID, UserID: b.UserID, Action: action,
+		ObjectType: objectType, ObjectID: objectID, Old: old, New: new, IP: b.IP,
+	}
+}
 
 type Entry struct {
 	RestaurantID uuid.UUID

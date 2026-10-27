@@ -15,6 +15,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/admin"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
@@ -27,6 +28,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
@@ -118,6 +120,15 @@ func run() error {
 			Robots:      robotsSvc,
 			Trips:       tripsSvc,
 			Clock:       clk,
+		},
+		Admin: &admin.Handler{
+			Restaurants: restaurants,
+			Menu:        menuSvc,
+			Tables:      tablesSvc,
+			Staff:       staff.NewService(store),
+			Robots:      robotsSvc,
+			Devices:     devicesSvc,
+			MediaDir:    cfg.MediaDir,
 		},
 	})
 

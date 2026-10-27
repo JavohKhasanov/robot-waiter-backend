@@ -15,7 +15,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
@@ -190,7 +189,7 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 		}
 
 		if err := q.InsertTrip(ctx, dbq.InsertTripParams{ID: id, RestaurantID: r.ID, RobotID: rb.ID, CreatedBy: actor.ID}); err != nil {
-			if isUnique(err, "trips_one_active_per_robot") {
+			if db.IsUnique(err, "trips_one_active_per_robot") {
 				return apperr.Conflict("robot_busy", "this robot already has an active trip")
 			}
 			return fmt.Errorf("trips: insert: %w", err)
@@ -460,7 +459,9 @@ func (s *Service) ForRobot(ctx context.Context, restaurantID, robotID uuid.UUID)
 
 // Recent lists active trips and those finished within the hour.
 func (s *Service) Recent(ctx context.Context, restaurantID uuid.UUID) ([]Trip, error) {
-	rows, err := s.store.Q().ListRecentTrips(ctx, restaurantID)
+	// Finished trips stay on the board for an hour.
+	since := s.clock.Now().Add(-time.Hour)
+	rows, err := s.store.Q().ListRecentTrips(ctx, dbq.ListRecentTripsParams{RestaurantID: restaurantID, Since: &since})
 	if err != nil {
 		return nil, fmt.Errorf("trips: recent: %w", err)
 	}
@@ -733,11 +734,6 @@ func nearestFirst[T any](from robot.Pose, items []T, pose func(T) robot.Pose) []
 		rest = append(rest[:best], rest[best+1:]...)
 	}
 	return out
-}
-
-func isUnique(err error, constraint string) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == constraint
 }
 
 func deref(s *string) string {

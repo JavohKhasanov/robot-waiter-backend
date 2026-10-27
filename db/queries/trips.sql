@@ -18,10 +18,11 @@ WHERE restaurant_id = $1 AND status IN ('loading', 'delivering', 'returning')
 ORDER BY created_at;
 
 -- name: ListRecentTrips :many
--- Active trips plus those finished in the last hour, for the kitchen board.
+-- Active trips plus those finished since a time the service picks on its
+-- own clock, for the kitchen board.
 SELECT * FROM trips
-WHERE restaurant_id = $1
-  AND (status IN ('loading', 'delivering', 'returning') OR finished_at > now() - interval '1 hour')
+WHERE restaurant_id = sqlc.arg(restaurant_id)
+  AND (status IN ('loading', 'delivering', 'returning') OR finished_at > sqlc.arg(since))
 ORDER BY created_at;
 
 -- name: ListRunningTrips :many

@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+const countActiveAdmins = `-- name: CountActiveAdmins :one
+SELECT count(*) FROM users WHERE restaurant_id = $1 AND role = 'admin' AND is_active
+`
+
+func (q *Queries) CountActiveAdmins(ctx context.Context, restaurantID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdmins, restaurantID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getUser = `-- name: GetUser :one
 SELECT id, restaurant_id, name, login, password_hash, role, is_active, last_login_at, created_at, updated_at FROM users WHERE id = $1
 `
@@ -60,6 +71,108 @@ func (q *Queries) GetUserByLogin(ctx context.Context, arg GetUserByLoginParams) 
 	return i, err
 }
 
+const getUserInRestaurant = `-- name: GetUserInRestaurant :one
+SELECT id, restaurant_id, name, login, password_hash, role, is_active, last_login_at, created_at, updated_at FROM users WHERE restaurant_id = $1 AND id = $2
+`
+
+type GetUserInRestaurantParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) GetUserInRestaurant(ctx context.Context, arg GetUserInRestaurantParams) (User, error) {
+	row := q.db.QueryRow(ctx, getUserInRestaurant, arg.RestaurantID, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.Login,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertUser = `-- name: InsertUser :one
+INSERT INTO users (id, restaurant_id, name, login, password_hash, role, is_active)
+VALUES ($1, $2, $3, $4, $5, $6, true)
+RETURNING id, restaurant_id, name, login, password_hash, role, is_active, last_login_at, created_at, updated_at
+`
+
+type InsertUserParams struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	Name         string
+	Login        string
+	PasswordHash string
+	Role         string
+}
+
+func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, insertUser,
+		arg.ID,
+		arg.RestaurantID,
+		arg.Name,
+		arg.Login,
+		arg.PasswordHash,
+		arg.Role,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.Login,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listUsers = `-- name: ListUsers :many
+SELECT id, restaurant_id, name, login, password_hash, role, is_active, last_login_at, created_at, updated_at FROM users WHERE restaurant_id = $1 ORDER BY is_active DESC, name, login
+`
+
+func (q *Queries) ListUsers(ctx context.Context, restaurantID uuid.UUID) ([]User, error) {
+	rows, err := q.db.Query(ctx, listUsers, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.Name,
+			&i.Login,
+			&i.PasswordHash,
+			&i.Role,
+			&i.IsActive,
+			&i.LastLoginAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setUserActive = `-- name: SetUserActive :execrows
 UPDATE users SET is_active = $3, updated_at = now()
 WHERE restaurant_id = $1 AND login = $2
@@ -79,6 +192,25 @@ func (q *Queries) SetUserActive(ctx context.Context, arg SetUserActiveParams) (i
 	return result.RowsAffected(), nil
 }
 
+const setUserPassword = `-- name: SetUserPassword :execrows
+UPDATE users SET password_hash = $3, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+`
+
+type SetUserPasswordParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) SetUserPassword(ctx context.Context, arg SetUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserPassword, arg.RestaurantID, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const touchUserLogin = `-- name: TouchUserLogin :exec
 UPDATE users SET last_login_at = now() WHERE id = $1
 `
@@ -86,6 +218,44 @@ UPDATE users SET last_login_at = now() WHERE id = $1
 func (q *Queries) TouchUserLogin(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, touchUserLogin, id)
 	return err
+}
+
+const updateUser = `-- name: UpdateUser :one
+UPDATE users SET name = $3, role = $4, is_active = $5, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, name, login, password_hash, role, is_active, last_login_at, created_at, updated_at
+`
+
+type UpdateUserParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	Name         string
+	Role         string
+	IsActive     bool
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUser,
+		arg.RestaurantID,
+		arg.ID,
+		arg.Name,
+		arg.Role,
+		arg.IsActive,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.Login,
+		&i.PasswordHash,
+		&i.Role,
+		&i.IsActive,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertUser = `-- name: UpsertUser :one

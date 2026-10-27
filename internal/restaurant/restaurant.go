@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/audit"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/money"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
@@ -59,6 +62,8 @@ type Settings struct {
 	// HandoverTimeoutSeconds is how long a robot waits at a table for the
 	// guest to take the order before marking it not received.
 	HandoverTimeoutSeconds int `json:"handover_timeout_seconds"`
+	// KitchenSound turns the board's new-order chime on.
+	KitchenSound bool `json:"kitchen_sound"`
 }
 
 func DefaultSettings() Settings {
@@ -69,6 +74,7 @@ func DefaultSettings() Settings {
 		GuestIdleSeconds:   120,
 		// One table's wait; the guest may be away or busy.
 		HandoverTimeoutSeconds: 120,
+		KitchenSound:           true,
 	}
 }
 
@@ -148,4 +154,57 @@ func parseClock(s string) (time.Duration, error) {
 		return 0, fmt.Errorf("want HH:MM, got %q", s)
 	}
 	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute, nil
+}
+
+// UpdateSettings renames the restaurant and replaces its operating
+// settings (TZ 5.3.7).
+func (s *Service) UpdateSettings(ctx context.Context, by audit.By, name string, in Settings) (Restaurant, error) {
+	name = strings.TrimSpace(name)
+	problems := map[string]string{}
+	if name == "" || utf8.RuneCountInString(name) > 80 {
+		problems["name"] = "1-80 characters"
+	}
+	if _, err := parseClock(in.DayStartsAt); err != nil {
+		problems["day_starts_at"] = "HH:MM"
+	}
+	between := func(field string, v, lo, hi int) {
+		if v < lo || v > hi {
+			problems[field] = fmt.Sprintf("must be %d-%d", lo, hi)
+		}
+	}
+	between("kitchen_warn_minutes", in.KitchenWarnMinutes, 1, 120)
+	between("kitchen_late_minutes", in.KitchenLateMinutes, 2, 240)
+	if in.KitchenLateMinutes <= in.KitchenWarnMinutes {
+		problems["kitchen_late_minutes"] = "must be more than the warning time"
+	}
+	between("guest_idle_seconds", in.GuestIdleSeconds, 30, 1800)
+	between("handover_timeout_seconds", in.HandoverTimeoutSeconds, 30, 900)
+	if len(problems) > 0 {
+		return Restaurant{}, apperr.Validation(problems)
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return Restaurant{}, fmt.Errorf("restaurant: encode settings: %w", err)
+	}
+	var out Restaurant
+	err = s.store.InTx(ctx, func(q *dbq.Queries) error {
+		prev, err := q.GetRestaurant(ctx, by.RestaurantID)
+		if err != nil {
+			return fmt.Errorf("restaurant: get: %w", err)
+		}
+		old, err := fromRow(prev)
+		if err != nil {
+			return err
+		}
+		row, err := q.UpdateRestaurant(ctx, dbq.UpdateRestaurantParams{ID: by.RestaurantID, Name: name, Settings: raw})
+		if err != nil {
+			return fmt.Errorf("restaurant: update: %w", err)
+		}
+		if out, err = fromRow(row); err != nil {
+			return err
+		}
+		return audit.Record(ctx, q, by.Entry(audit.SettingsSaved, "restaurant", by.RestaurantID.String(),
+			map[string]any{"name": old.Name, "settings": old.Settings}, map[string]any{"name": name, "settings": in}))
+	})
+	return out, err
 }

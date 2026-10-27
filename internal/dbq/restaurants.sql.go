@@ -67,3 +67,32 @@ func (q *Queries) ListRestaurants(ctx context.Context, limit int32) ([]Restauran
 	}
 	return items, nil
 }
+
+const updateRestaurant = `-- name: UpdateRestaurant :one
+UPDATE restaurants SET name = $2, settings = $3, updated_at = now()
+WHERE id = $1
+RETURNING id, name, currency, timezone, default_locale, locales, settings, created_at, updated_at
+`
+
+type UpdateRestaurantParams struct {
+	ID       uuid.UUID
+	Name     string
+	Settings []byte
+}
+
+func (q *Queries) UpdateRestaurant(ctx context.Context, arg UpdateRestaurantParams) (Restaurant, error) {
+	row := q.db.QueryRow(ctx, updateRestaurant, arg.ID, arg.Name, arg.Settings)
+	var i Restaurant
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Currency,
+		&i.Timezone,
+		&i.DefaultLocale,
+		&i.Locales,
+		&i.Settings,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

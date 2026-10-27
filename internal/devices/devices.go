@@ -119,3 +119,46 @@ func (s *Service) MountOnRobot(ctx context.Context, d auth.Device, robotID *uuid
 	}
 	return nil
 }
+
+// Screen is a paired robot screen as the admin panel lists it.
+type Screen struct {
+	ID         uuid.UUID
+	Name       string
+	KeyPrefix  string
+	RobotID    *uuid.UUID
+	RobotName  string
+	LastSeenAt *time.Time
+	RevokedAt  *time.Time
+	CreatedAt  time.Time
+}
+
+func (s *Service) List(ctx context.Context, restaurantID uuid.UUID) ([]Screen, error) {
+	rows, err := s.store.Q().ListDevices(ctx, restaurantID)
+	if err != nil {
+		return nil, fmt.Errorf("devices: list: %w", err)
+	}
+	out := make([]Screen, 0, len(rows))
+	for _, r := range rows {
+		sc := Screen{ID: r.ID, Name: r.Name, KeyPrefix: r.KeyPrefix, RobotID: r.RobotID, LastSeenAt: r.LastSeenAt, RevokedAt: r.RevokedAt, CreatedAt: r.CreatedAt}
+		if r.RobotName != nil {
+			sc.RobotName = *r.RobotName
+		}
+		out = append(out, sc)
+	}
+	return out, nil
+}
+
+// Revoke unpairs a screen at once, e.g. a lost tablet; it must be paired
+// again by a manager.
+func (s *Service) Revoke(ctx context.Context, by audit.By, id uuid.UUID) error {
+	return s.store.InTx(ctx, func(q *dbq.Queries) error {
+		n, err := q.RevokeDevice(ctx, dbq.RevokeDeviceParams{RestaurantID: by.RestaurantID, ID: id})
+		if err != nil {
+			return fmt.Errorf("devices: revoke: %w", err)
+		}
+		if n == 0 {
+			return apperr.NotFound("device_not_found", "screen not found or already unpaired")
+		}
+		return audit.Record(ctx, q, by.Entry(audit.DeviceRevoked, "device", id.String(), nil, nil))
+	})
+}

@@ -55,3 +55,13 @@ UPDATE devices SET robot_id = $3 WHERE restaurant_id = $1 AND id = $2;
 SELECT number, robot_point_id FROM dining_tables
 WHERE restaurant_id = $1 AND is_active
 ORDER BY number;
+
+-- name: UpdateRobot :one
+UPDATE robots SET name = $3, address = $4, trays = $5, kitchen_point_id = $6, home_point_id = $7,
+                  is_active = $8, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING *;
+
+-- name: ListAllRobots :many
+-- The admin sees robots taken out of the fleet too.
+SELECT * FROM robots WHERE restaurant_id = $1 ORDER BY is_active DESC, name;

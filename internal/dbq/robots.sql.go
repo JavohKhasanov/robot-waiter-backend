@@ -169,6 +169,45 @@ func (q *Queries) ListAllActiveRobots(ctx context.Context) ([]Robot, error) {
 	return items, nil
 }
 
+const listAllRobots = `-- name: ListAllRobots :many
+SELECT id, restaurant_id, name, driver, address, serial, trays, map_id, kitchen_point_id, home_point_id, is_active, created_at, updated_at FROM robots WHERE restaurant_id = $1 ORDER BY is_active DESC, name
+`
+
+// The admin sees robots taken out of the fleet too.
+func (q *Queries) ListAllRobots(ctx context.Context, restaurantID uuid.UUID) ([]Robot, error) {
+	rows, err := q.db.Query(ctx, listAllRobots, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Robot{}
+	for rows.Next() {
+		var i Robot
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.Name,
+			&i.Driver,
+			&i.Address,
+			&i.Serial,
+			&i.Trays,
+			&i.MapID,
+			&i.KitchenPointID,
+			&i.HomePointID,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRobotPoints = `-- name: ListRobotPoints :many
 SELECT robot_id, point_id, name, kind, vendor_type, map_id, x, y, yaw, synced_at FROM robot_points WHERE robot_id = $1 ORDER BY kind, name
 `
@@ -341,6 +380,54 @@ func (q *Queries) SetTablePoint(ctx context.Context, arg SetTablePointParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateRobot = `-- name: UpdateRobot :one
+UPDATE robots SET name = $3, address = $4, trays = $5, kitchen_point_id = $6, home_point_id = $7,
+                  is_active = $8, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, name, driver, address, serial, trays, map_id, kitchen_point_id, home_point_id, is_active, created_at, updated_at
+`
+
+type UpdateRobotParams struct {
+	RestaurantID   uuid.UUID
+	ID             uuid.UUID
+	Name           string
+	Address        *string
+	Trays          int32
+	KitchenPointID *string
+	HomePointID    *string
+	IsActive       bool
+}
+
+func (q *Queries) UpdateRobot(ctx context.Context, arg UpdateRobotParams) (Robot, error) {
+	row := q.db.QueryRow(ctx, updateRobot,
+		arg.RestaurantID,
+		arg.ID,
+		arg.Name,
+		arg.Address,
+		arg.Trays,
+		arg.KitchenPointID,
+		arg.HomePointID,
+		arg.IsActive,
+	)
+	var i Robot
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.Driver,
+		&i.Address,
+		&i.Serial,
+		&i.Trays,
+		&i.MapID,
+		&i.KitchenPointID,
+		&i.HomePointID,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const upsertRobot = `-- name: UpsertRobot :one

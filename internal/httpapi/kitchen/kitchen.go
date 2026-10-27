@@ -44,7 +44,9 @@ func (h *Handler) Register(g *echo.Group) {
 type boardResponse struct {
 	Orders     []view.Order  `json:"orders"`
 	Thresholds thresholdsDTO `json:"thresholds"`
-	ServerTime time.Time     `json:"server_time"`
+	// Sound is whether the board chimes on new orders (admin setting).
+	Sound      bool      `json:"sound"`
+	ServerTime time.Time `json:"server_time"`
 }
 
 // thresholdsDTO tells the board when a card turns "waiting" and "late".
@@ -66,6 +68,7 @@ func (h *Handler) list(c *echo.Context) error {
 	resp := boardResponse{
 		Orders:     make([]view.Order, 0, len(list)),
 		Thresholds: thresholdsDTO{WarnMinutes: r.Settings.KitchenWarnMinutes, LateMinutes: r.Settings.KitchenLateMinutes},
+		Sound:      r.Settings.KitchenSound,
 		ServerTime: h.Clock.Now().UTC(),
 	}
 	for _, o := range list {

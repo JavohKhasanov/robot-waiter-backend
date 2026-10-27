@@ -312,13 +312,19 @@ func (q *Queries) ListActiveTrips(ctx context.Context, restaurantID uuid.UUID) (
 const listRecentTrips = `-- name: ListRecentTrips :many
 SELECT id, restaurant_id, robot_id, status, version, current_stop, home_move_ref, failure, created_by, loaded_by, loaded_at, dispatched_at, finished_at, created_at, updated_at FROM trips
 WHERE restaurant_id = $1
-  AND (status IN ('loading', 'delivering', 'returning') OR finished_at > now() - interval '1 hour')
+  AND (status IN ('loading', 'delivering', 'returning') OR finished_at > $2)
 ORDER BY created_at
 `
 
-// Active trips plus those finished in the last hour, for the kitchen board.
-func (q *Queries) ListRecentTrips(ctx context.Context, restaurantID uuid.UUID) ([]Trip, error) {
-	rows, err := q.db.Query(ctx, listRecentTrips, restaurantID)
+type ListRecentTripsParams struct {
+	RestaurantID uuid.UUID
+	Since        *time.Time
+}
+
+// Active trips plus those finished since a time the service picks on its
+// own clock, for the kitchen board.
+func (q *Queries) ListRecentTrips(ctx context.Context, arg ListRecentTripsParams) ([]Trip, error) {
+	rows, err := q.db.Query(ctx, listRecentTrips, arg.RestaurantID, arg.Since)
 	if err != nil {
 		return nil, err
 	}

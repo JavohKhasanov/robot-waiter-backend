@@ -12,6 +12,152 @@ import (
 	"github.com/google/uuid"
 )
 
+const getCategory = `-- name: GetCategory :one
+SELECT id, restaurant_id, name, sort_order, is_active, created_at, updated_at FROM menu_categories WHERE restaurant_id = $1 AND id = $2
+`
+
+type GetCategoryParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (MenuCategory, error) {
+	row := q.db.QueryRow(ctx, getCategory, arg.RestaurantID, arg.ID)
+	var i MenuCategory
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getDish = `-- name: GetDish :one
+SELECT id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at FROM dishes WHERE restaurant_id = $1 AND id = $2
+`
+
+type GetDishParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) GetDish(ctx context.Context, arg GetDishParams) (Dish, error) {
+	row := q.db.QueryRow(ctx, getDish, arg.RestaurantID, arg.ID)
+	var i Dish
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.CategoryID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.PrepMinutes,
+		&i.ImagePath,
+		&i.Tags,
+		&i.IsAvailable,
+		&i.IsActive,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertCategory = `-- name: InsertCategory :one
+INSERT INTO menu_categories (id, restaurant_id, name, sort_order, is_active)
+VALUES ($1, $2, $3,
+        (SELECT COALESCE(max(sort_order), 0) + 10 FROM menu_categories WHERE restaurant_id = $2),
+        $4)
+RETURNING id, restaurant_id, name, sort_order, is_active, created_at, updated_at
+`
+
+type InsertCategoryParams struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	Name         i18n.Text
+	IsActive     bool
+}
+
+// New categories go last.
+func (q *Queries) InsertCategory(ctx context.Context, arg InsertCategoryParams) (MenuCategory, error) {
+	row := q.db.QueryRow(ctx, insertCategory,
+		arg.ID,
+		arg.RestaurantID,
+		arg.Name,
+		arg.IsActive,
+	)
+	var i MenuCategory
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const insertDish = `-- name: InsertDish :one
+INSERT INTO dishes (id, restaurant_id, category_id, name, description, price, prep_minutes, tags,
+                    is_available, is_active, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        (SELECT COALESCE(max(sort_order), 0) + 10 FROM dishes WHERE restaurant_id = $2 AND category_id = $3))
+RETURNING id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at
+`
+
+type InsertDishParams struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	CategoryID   uuid.UUID
+	Name         i18n.Text
+	Description  i18n.Text
+	Price        int64
+	PrepMinutes  *int32
+	Tags         []string
+	IsAvailable  bool
+	IsActive     bool
+}
+
+// New dishes go last in their category.
+func (q *Queries) InsertDish(ctx context.Context, arg InsertDishParams) (Dish, error) {
+	row := q.db.QueryRow(ctx, insertDish,
+		arg.ID,
+		arg.RestaurantID,
+		arg.CategoryID,
+		arg.Name,
+		arg.Description,
+		arg.Price,
+		arg.PrepMinutes,
+		arg.Tags,
+		arg.IsAvailable,
+		arg.IsActive,
+	)
+	var i Dish
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.CategoryID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.PrepMinutes,
+		&i.ImagePath,
+		&i.Tags,
+		&i.IsAvailable,
+		&i.IsActive,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const listActiveCategories = `-- name: ListActiveCategories :many
 SELECT id, name, sort_order
 FROM menu_categories
@@ -35,6 +181,82 @@ func (q *Queries) ListActiveCategories(ctx context.Context, restaurantID uuid.UU
 	for rows.Next() {
 		var i ListActiveCategoriesRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.SortOrder); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllCategories = `-- name: ListAllCategories :many
+SELECT id, restaurant_id, name, sort_order, is_active, created_at, updated_at FROM menu_categories
+WHERE restaurant_id = $1
+ORDER BY sort_order, id
+`
+
+// The admin sees every category, including removed ones.
+func (q *Queries) ListAllCategories(ctx context.Context, restaurantID uuid.UUID) ([]MenuCategory, error) {
+	rows, err := q.db.Query(ctx, listAllCategories, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MenuCategory{}
+	for rows.Next() {
+		var i MenuCategory
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.Name,
+			&i.SortOrder,
+			&i.IsActive,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllDishes = `-- name: ListAllDishes :many
+SELECT id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at FROM dishes
+WHERE restaurant_id = $1
+ORDER BY sort_order, id
+`
+
+func (q *Queries) ListAllDishes(ctx context.Context, restaurantID uuid.UUID) ([]Dish, error) {
+	rows, err := q.db.Query(ctx, listAllDishes, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Dish{}
+	for rows.Next() {
+		var i Dish
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.CategoryID,
+			&i.Name,
+			&i.Description,
+			&i.Price,
+			&i.PrepMinutes,
+			&i.ImagePath,
+			&i.Tags,
+			&i.IsAvailable,
+			&i.IsActive,
+			&i.SortOrder,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -141,4 +363,197 @@ func (q *Queries) ListMenuDishes(ctx context.Context, restaurantID uuid.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const setCategorySortOrder = `-- name: SetCategorySortOrder :execrows
+UPDATE menu_categories SET sort_order = $3, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+`
+
+type SetCategorySortOrderParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	SortOrder    int32
+}
+
+func (q *Queries) SetCategorySortOrder(ctx context.Context, arg SetCategorySortOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCategorySortOrder, arg.RestaurantID, arg.ID, arg.SortOrder)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setDishAvailable = `-- name: SetDishAvailable :one
+UPDATE dishes SET is_available = $3, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at
+`
+
+type SetDishAvailableParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	IsAvailable  bool
+}
+
+func (q *Queries) SetDishAvailable(ctx context.Context, arg SetDishAvailableParams) (Dish, error) {
+	row := q.db.QueryRow(ctx, setDishAvailable, arg.RestaurantID, arg.ID, arg.IsAvailable)
+	var i Dish
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.CategoryID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.PrepMinutes,
+		&i.ImagePath,
+		&i.Tags,
+		&i.IsAvailable,
+		&i.IsActive,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setDishImage = `-- name: SetDishImage :one
+UPDATE dishes SET image_path = $3, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at
+`
+
+type SetDishImageParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	ImagePath    *string
+}
+
+func (q *Queries) SetDishImage(ctx context.Context, arg SetDishImageParams) (Dish, error) {
+	row := q.db.QueryRow(ctx, setDishImage, arg.RestaurantID, arg.ID, arg.ImagePath)
+	var i Dish
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.CategoryID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.PrepMinutes,
+		&i.ImagePath,
+		&i.Tags,
+		&i.IsAvailable,
+		&i.IsActive,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const setDishSortOrder = `-- name: SetDishSortOrder :execrows
+UPDATE dishes SET sort_order = $3, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+`
+
+type SetDishSortOrderParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	SortOrder    int32
+}
+
+func (q *Queries) SetDishSortOrder(ctx context.Context, arg SetDishSortOrderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setDishSortOrder, arg.RestaurantID, arg.ID, arg.SortOrder)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateCategory = `-- name: UpdateCategory :one
+UPDATE menu_categories SET name = $3, is_active = $4, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, name, sort_order, is_active, created_at, updated_at
+`
+
+type UpdateCategoryParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	Name         i18n.Text
+	IsActive     bool
+}
+
+func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (MenuCategory, error) {
+	row := q.db.QueryRow(ctx, updateCategory,
+		arg.RestaurantID,
+		arg.ID,
+		arg.Name,
+		arg.IsActive,
+	)
+	var i MenuCategory
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.Name,
+		&i.SortOrder,
+		&i.IsActive,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateDish = `-- name: UpdateDish :one
+UPDATE dishes SET
+  category_id = $3, name = $4, description = $5, price = $6, prep_minutes = $7, tags = $8,
+  is_available = $9, is_active = $10, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2
+RETURNING id, restaurant_id, category_id, name, description, price, prep_minutes, image_path, tags, is_available, is_active, sort_order, created_at, updated_at
+`
+
+type UpdateDishParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+	CategoryID   uuid.UUID
+	Name         i18n.Text
+	Description  i18n.Text
+	Price        int64
+	PrepMinutes  *int32
+	Tags         []string
+	IsAvailable  bool
+	IsActive     bool
+}
+
+func (q *Queries) UpdateDish(ctx context.Context, arg UpdateDishParams) (Dish, error) {
+	row := q.db.QueryRow(ctx, updateDish,
+		arg.RestaurantID,
+		arg.ID,
+		arg.CategoryID,
+		arg.Name,
+		arg.Description,
+		arg.Price,
+		arg.PrepMinutes,
+		arg.Tags,
+		arg.IsAvailable,
+		arg.IsActive,
+	)
+	var i Dish
+	err := row.Scan(
+		&i.ID,
+		&i.RestaurantID,
+		&i.CategoryID,
+		&i.Name,
+		&i.Description,
+		&i.Price,
+		&i.PrepMinutes,
+		&i.ImagePath,
+		&i.Tags,
+		&i.IsAvailable,
+		&i.IsActive,
+		&i.SortOrder,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
