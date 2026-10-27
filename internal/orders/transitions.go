@@ -38,15 +38,21 @@ func (s *Service) Accept(ctx context.Context, restaurantID, id uuid.UUID, actor 
 	})
 }
 
-// StartCooking: work on the order has begun.
+// StartCooking: work on the order has begun. On a new order it is the
+// board's one tap that accepts it too; both steps go into the history.
 func (s *Service) StartCooking(ctx context.Context, restaurantID, id uuid.UUID, actor events.Actor) (Order, error) {
 	return s.mutate(ctx, restaurantID, id, actor, func(_ *dbq.Queries, cur dbq.Order, _ []dbq.OrderItem) (plan, error) {
-		return advance(Status(cur.Status), StatusCooking, events.OrderCookingStarted, "start cooking")
+		from := Status(cur.Status)
+		if from == StatusNew {
+			return plan{to: StatusCooking, events: startEvents(from)}, nil
+		}
+		return advance(from, StatusCooking, events.OrderCookingStarted, "start cooking")
 	})
 }
 
-// MarkItemReady marks one dish done. The first one starts cooking if the
-// cook skipped that step; the last one makes the order ready.
+// MarkItemReady marks one dish done. The first one accepts the order and
+// starts cooking if the cook skipped those steps; the last one makes the
+// order ready.
 func (s *Service) MarkItemReady(ctx context.Context, restaurantID, id, itemID uuid.UUID, actor events.Actor) (Order, error) {
 	return s.mutate(ctx, restaurantID, id, actor, func(q *dbq.Queries, cur dbq.Order, items []dbq.OrderItem) (plan, error) {
 		from := Status(cur.Status)
@@ -57,7 +63,7 @@ func (s *Service) MarkItemReady(ctx context.Context, restaurantID, id, itemID uu
 		if item.ReadyAt != nil {
 			return plan{to: from}, nil
 		}
-		if from != StatusAccepted && from != StatusCooking {
+		if from != StatusNew && from != StatusAccepted && from != StatusCooking {
 			return plan{}, transitionConflict(from, "mark an item ready")
 		}
 
@@ -66,11 +72,7 @@ func (s *Service) MarkItemReady(ctx context.Context, restaurantID, id, itemID uu
 			return plan{}, fmt.Errorf("orders: set item ready: %w", err)
 		}
 
-		p := plan{to: from}
-		if from == StatusAccepted {
-			p.to = StatusCooking
-			p.events = append(p.events, statusEvent(events.OrderCookingStarted, from, StatusCooking))
-		}
+		p := plan{to: StatusCooking, events: startEvents(from)}
 		p.events = append(p.events, itemEvent(events.OrderItemReady, item))
 		if allReady(items, itemID) {
 			p.events = append(p.events, statusEvent(events.OrderReady, p.to, StatusReady))
@@ -115,18 +117,15 @@ func (s *Service) MarkReady(ctx context.Context, restaurantID, id uuid.UUID, act
 		if from.Reached(StatusReady) {
 			return plan{to: from}, nil
 		}
-		if from != StatusAccepted && from != StatusCooking {
+		if from != StatusNew && from != StatusAccepted && from != StatusCooking {
 			return plan{}, transitionConflict(from, "mark the order ready")
 		}
 
 		if _, err := q.SetAllItemsReady(ctx, dbq.SetAllItemsReadyParams{OrderID: cur.ID, ReadyAt: ptr(s.clock.Now())}); err != nil {
 			return plan{}, fmt.Errorf("orders: set all items ready: %w", err)
 		}
-		p := plan{to: StatusReady}
-		if from == StatusAccepted {
-			p.events = append(p.events, statusEvent(events.OrderCookingStarted, from, StatusCooking))
-			from = StatusCooking
-		}
+		p := plan{to: StatusReady, events: startEvents(from)}
+		from = StatusCooking
 		// One event per dish, so consumers such as inventory see every dish.
 		for _, it := range items {
 			if it.ReadyAt == nil {
@@ -274,6 +273,20 @@ func advance(from, to Status, eventType, action string) (plan, error) {
 		return plan{}, transitionConflict(from, action)
 	}
 	return plan{to: to, events: []planEvent{statusEvent(eventType, from, to)}}, nil
+}
+
+// startEvents brings a new or accepted order to cooking one recorded step
+// at a time, so skipping a tap on the board leaves no gap in the history.
+func startEvents(from Status) []planEvent {
+	var evs []planEvent
+	if from == StatusNew {
+		evs = append(evs, statusEvent(events.OrderAccepted, StatusNew, StatusAccepted))
+		from = StatusAccepted
+	}
+	if from == StatusAccepted {
+		evs = append(evs, statusEvent(events.OrderCookingStarted, StatusAccepted, StatusCooking))
+	}
+	return evs
 }
 
 func statusEvent(typ string, from, to Status) planEvent {

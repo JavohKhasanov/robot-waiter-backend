@@ -294,6 +294,48 @@ func TestItemReadyFlow(t *testing.T) {
 	}
 }
 
+// TestOneTapFromNew: the board has no "accepted" column, so starting a new
+// order, ticking one of its dishes or marking it all ready accepts it in
+// the same step, and the history still shows every step.
+func TestOneTapFromNew(t *testing.T) {
+	f := setup(t, morning)
+	ctx := context.Background()
+	cases := []struct {
+		key  string
+		act  func(o orders.Order) (orders.Order, error)
+		want orders.Status
+		evs  []string
+	}{
+		{"key-onetap-start", func(o orders.Order) (orders.Order, error) {
+			return f.svc.StartCooking(ctx, f.r.ID, o.ID, staff)
+		}, orders.StatusCooking, []string{events.OrderCreated, events.OrderAccepted, events.OrderCookingStarted}},
+		{"key-onetap-item", func(o orders.Order) (orders.Order, error) {
+			return f.svc.MarkItemReady(ctx, f.r.ID, o.ID, o.Items[0].ID, staff)
+		}, orders.StatusCooking, []string{events.OrderCreated, events.OrderAccepted, events.OrderCookingStarted, events.OrderItemReady}},
+		{"key-onetap-ready", func(o orders.Order) (orders.Order, error) {
+			return f.svc.MarkReady(ctx, f.r.ID, o.ID, staff)
+		}, orders.StatusReady, []string{
+			events.OrderCreated, events.OrderAccepted, events.OrderCookingStarted,
+			events.OrderItemReady, events.OrderItemReady, events.OrderReady,
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.key, func(t *testing.T) {
+			o, _, err := f.svc.Create(ctx, f.r, f.input(c.key))
+			if err != nil {
+				t.Fatalf("create: %v", err)
+			}
+			got, err := c.act(o)
+			if err != nil || got.Status != c.want {
+				t.Fatalf("status %s, err %v; want %s", got.Status, err, c.want)
+			}
+			if ev := f.events(t, o.ID); !equal(ev, c.evs) {
+				t.Errorf("events = %v\nwant     %v", ev, c.evs)
+			}
+		})
+	}
+}
+
 func TestMarkReadyEmitsEveryItem(t *testing.T) {
 	f := setup(t, morning)
 	ctx := context.Background()
