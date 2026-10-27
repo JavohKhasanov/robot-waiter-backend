@@ -35,6 +35,7 @@ const (
 
 	TripCreated    = "trip.created"
 	TripLoaded     = "trip.loaded"
+	TripReordered  = "trip.reordered"
 	TripDispatched = "trip.dispatched"
 	TripMoving     = "trip.moving"
 	TripArrived    = "trip.arrived"

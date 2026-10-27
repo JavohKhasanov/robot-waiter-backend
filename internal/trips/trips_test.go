@@ -383,3 +383,35 @@ func TestRunnerAdoptsMoveAfterRestart(t *testing.T) {
 		t.Fatalf("stop = %s, want arrived", tr.Stops[0].Status)
 	}
 }
+
+// TestReorderStops: the cook sends the robot to the far table first; the
+// order holds until the robot leaves and cannot change after.
+func TestReorderStops(t *testing.T) {
+	f := setup(t)
+	far, near := f.readyOrder(7), f.readyOrder(3)
+	tr, err := f.svc.Create(f.ctx, f.r, f.robot.ID, []trips.Assignment{{OrderID: far.ID, Tray: 1}, {OrderID: near.ID, Tray: 2}}, cook)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.Stops[0].TableNumber != 3 {
+		t.Fatalf("proposed order starts at table %d, want 3", tr.Stops[0].TableNumber)
+	}
+	_, err = f.svc.ReorderStops(f.ctx, f.RestaurantID, tr.ID, []uuid.UUID{tr.Stops[0].ID}, cook)
+	wantCode(t, err, "validation_failed")
+
+	tr, err = f.svc.ReorderStops(f.ctx, f.RestaurantID, tr.ID, []uuid.UUID{tr.Stops[1].ID, tr.Stops[0].ID}, cook)
+	if err != nil || tr.Stops[0].TableNumber != 7 || tr.Stops[1].TableNumber != 3 {
+		t.Fatalf("reordered: %+v, %v", tr.Stops, err)
+	}
+	if _, err := f.svc.ConfirmLoading(f.ctx, f.RestaurantID, tr.ID, cook); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Dispatch(f.ctx, f.RestaurantID, tr.ID, cook); err != nil {
+		t.Fatal(err)
+	}
+	if tr = f.run(0); tr.Stops[0].TableNumber != 7 || tr.Stops[0].Status != trips.StopMoving {
+		t.Fatalf("the robot should head to table 7 first: %+v", tr.Stops[0])
+	}
+	_, err = f.svc.ReorderStops(f.ctx, f.RestaurantID, tr.ID, []uuid.UUID{tr.Stops[1].ID, tr.Stops[0].ID}, cook)
+	wantCode(t, err, "invalid_trip_state")
+}

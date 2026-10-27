@@ -587,6 +587,21 @@ func (q *Queries) ListTripStops(ctx context.Context, tripID uuid.UUID) ([]TripSt
 	return items, nil
 }
 
+const setTripStopPosition = `-- name: SetTripStopPosition :exec
+UPDATE trip_stops SET position = $3 WHERE trip_id = $1 AND id = $2
+`
+
+type SetTripStopPositionParams struct {
+	TripID   uuid.UUID
+	ID       uuid.UUID
+	Position int32
+}
+
+func (q *Queries) SetTripStopPosition(ctx context.Context, arg SetTripStopPositionParams) error {
+	_, err := q.db.Exec(ctx, setTripStopPosition, arg.TripID, arg.ID, arg.Position)
+	return err
+}
+
 const updateTrip = `-- name: UpdateTrip :exec
 UPDATE trips SET
   status        = $1,

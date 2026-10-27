@@ -23,6 +23,7 @@ func (h *Handler) registerRobots(g *echo.Group) {
 	g.POST("/trips/:id/confirm-loading", h.tripAction(h.Trips.ConfirmLoading))
 	g.POST("/trips/:id/dispatch", h.tripAction(h.Trips.Dispatch))
 	g.POST("/trips/:id/cancel", h.cancelTrip)
+	g.POST("/trips/:id/stops/order", h.reorderStops)
 }
 
 func (h *Handler) listRobots(c *echo.Context) error {
@@ -140,6 +141,27 @@ func (h *Handler) cancelTrip(c *echo.Context) error {
 	}
 	st := authmw.MustStaff(c)
 	t, err := h.Trips.Cancel(c.Request().Context(), st.RestaurantID, id, req.Reason, actor(st))
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, view.FromTrip(t))
+}
+
+// reorderStops sets the order the robot visits the tables in, while it is
+// being loaded.
+func (h *Handler) reorderStops(c *echo.Context) error {
+	id, err := httpio.PathUUID(c, "id", "trip_not_found")
+	if err != nil {
+		return err
+	}
+	var body struct {
+		StopIDs []uuid.UUID `json:"stop_ids"`
+	}
+	if err := httpio.DecodeJSON(c, &body); err != nil {
+		return err
+	}
+	st := authmw.MustStaff(c)
+	t, err := h.Trips.ReorderStops(c.Request().Context(), st.RestaurantID, id, body.StopIDs, actor(st))
 	if err != nil {
 		return err
 	}

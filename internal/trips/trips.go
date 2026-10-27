@@ -214,6 +214,58 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 	return s.Get(ctx, r.ID, id)
 }
 
+// ReorderStops sets the order the robot visits the tables in (TZ 5.2.4),
+// first to last. The server proposes nearest-first; the cook may know
+// better, until the robot leaves.
+func (s *Service) ReorderStops(ctx context.Context, restaurantID, id uuid.UUID, stopIDs []uuid.UUID, actor events.Actor) (Trip, error) {
+	err := s.store.InTx(ctx, func(q *dbq.Queries) error {
+		t, err := lock(ctx, q, restaurantID, id)
+		if err != nil {
+			return err
+		}
+		if Status(t.Status) != StatusLoading {
+			return apperr.Conflict("invalid_trip_state", "the robot has already left")
+		}
+		stops, err := q.ListTripStops(ctx, t.ID)
+		if err != nil {
+			return fmt.Errorf("trips: stops: %w", err)
+		}
+		known := map[uuid.UUID]bool{}
+		for _, st := range stops {
+			known[st.ID] = true
+		}
+		seen := map[uuid.UUID]bool{}
+		for _, sid := range stopIDs {
+			if !known[sid] || seen[sid] {
+				return apperr.Validation(map[string]string{"stop_ids": "give each stop of the trip once"})
+			}
+			seen[sid] = true
+		}
+		if len(stopIDs) != len(stops) {
+			return apperr.Validation(map[string]string{"stop_ids": "give each stop of the trip once"})
+		}
+		// Positions are unique per trip: move them all out of the way first.
+		for _, st := range stops {
+			if err := q.SetTripStopPosition(ctx, dbq.SetTripStopPositionParams{TripID: t.ID, ID: st.ID, Position: st.Position + 1000}); err != nil {
+				return fmt.Errorf("trips: move stop: %w", err)
+			}
+		}
+		for i, sid := range stopIDs {
+			if err := q.SetTripStopPosition(ctx, dbq.SetTripStopPositionParams{TripID: t.ID, ID: sid, Position: int32(i)}); err != nil {
+				return fmt.Errorf("trips: move stop: %w", err)
+			}
+		}
+		if err := q.UpdateTrip(ctx, tripUpdate(t, dbq.UpdateTripParams{})); err != nil {
+			return fmt.Errorf("trips: update: %w", err)
+		}
+		return s.record(ctx, q, restaurantID, t.ID, t.Version+1, events.TripReordered, nil, actor)
+	})
+	if err != nil {
+		return Trip{}, err
+	}
+	return s.Get(ctx, restaurantID, id)
+}
+
 // ConfirmLoading records that the cook put every order on its tray
 // (TZ 5.2.3). Only a confirmed trip can be sent.
 func (s *Service) ConfirmLoading(ctx context.Context, restaurantID, id uuid.UUID, actor events.Actor) (Trip, error) {

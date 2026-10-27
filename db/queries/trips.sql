@@ -104,3 +104,6 @@ WHERE h.restaurant_id = sqlc.arg(restaurant_id)
   AND (h.order_id = sqlc.arg(order_id)
        OR h.stop_id IN (SELECT s.stop_id FROM trip_slots s WHERE s.order_id = sqlc.arg(order_id)))
 ORDER BY h.id;
+
+-- name: SetTripStopPosition :exec
+UPDATE trip_stops SET position = $3 WHERE trip_id = $1 AND id = $2;
