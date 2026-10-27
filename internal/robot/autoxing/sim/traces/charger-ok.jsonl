@@ -1,0 +1,134 @@
+{"enabled_topics": ["/tracked_pose", "/slam/state"]}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.524, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.553, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/robot/footprint", "footprint": [[0.1599, -0.2597], [0.1211, -0.2659], [0.0, -0.274], [-0.1211, -0.2659], [-0.1599, -0.2597], [-0.203, -0.2406], [-0.2276, -0.2093], [-0.2365, -0.1869], [-0.243, -0.1146], [-0.2476, -0.0006], [-0.2422, 0.1256], [-0.2351, 0.2072], [-0.1763, 0.2764], [-0.1184, 0.3124], [0.1184, 0.3124], [0.1763, 0.2764], [0.2351, 0.2072], [0.2422, 0.1256], [0.2476, -0.0006], [0.243, -0.1146], [0.2365, -0.1869], [0.2276, -0.2093], [0.203, -0.2406]]}
+{"topic": "/ws_connections", "connections": [{"id": "547366797216", "username": "iot", "email": ""}, {"id": "547290682368", "username": "py_axbot", "email": ""}, {"id": "547213726480", "username": "127.0.0.1", "email": ""}, {"id": "547212769024", "username": "127.0.0.1", "email": ""}]}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00172, -0.00271, -0.72021, -0.69374], "cov": [[null, null], [null, null]]}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/planning_state"]}
+{"topic": "/planning_state", "action_id": 1183, "action_type": "recharge", "creator": "control_unit", "move_state": "succeeded", "fail_reason": 0, "fail_reason_str": "none", "remaining_distance": 0.5612308382987976, "target_poses": [{"pos": [1.566, 3.497], "ori": 3.138}], "move_intent": "none", "intent_target_pose": {"pos": [0.0, 0.0], "ori": 0.0}, "stuck_state": "none", "expected_cargo_action": "none", "going_back_to_charger": false, "charger_pose": {"pos": [0.0, 0.0], "ori": 0.0}, "map_uid": "6a6c7b24cab4f82b7b255d77"}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/battery_state", "/planning_state"]}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/battery_state", "/planning_state"]}
+{"topic": "/alerts", "stamp": 1792993374.236, "alerts": []}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/battery_state", "/planning_state"]}
+{"topic": "/battery_state", "secs": 1792993526, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/wheel_state", "/battery_state", "/planning_state"]}
+{"topic": "/wheel_state", "control_mode": "auto", "emergency_stop_pressed": false, "error_msg": ""}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/wheel_state", "/battery_state", "/planning_state", "/nearby_auto_doors"]}
+{"topic": "/nearby_auto_doors", "doors": []}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.544, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00171, -0.00272, -0.72022, -0.69373], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993527, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.533, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00168, -0.0027, -0.7202, -0.69376], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993528, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.524, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00174, -0.0027, -0.72019, -0.69377], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993529, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.542, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00169, -0.00268, -0.72021, -0.69375], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993530, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.53, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00174, -0.00272, -0.7202, -0.69376], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993531, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.547, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00174, -0.00272, -0.72017, -0.69379], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993532, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.548, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00175, -0.00273, -0.72016, -0.6938], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993533, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.541, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00176, -0.00273, -0.72017, -0.69379], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993534, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.532, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00173, -0.00272, -0.72018, -0.69378], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993535, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.54, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00173, -0.00274, -0.72017, -0.69379], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993536, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.531, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00174, -0.00273, -0.72017, -0.69379], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993537, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.519, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00172, -0.00272, -0.72018, -0.69378], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993538, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.533, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00173, -0.00273, -0.72019, -0.69376], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993539, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.53, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00176, -0.00274, -0.72021, -0.69375], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993540, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.538, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00175, -0.00273, -0.7202, -0.69376], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993541, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.52, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00175, -0.00271, -0.72018, -0.69378], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993542, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.49, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00172, -0.00274, -0.72018, -0.69378], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993543, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.5, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00172, -0.00275, -0.72017, -0.69379], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993544, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.528, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00175, -0.00273, -0.72016, -0.6938], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993545, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.53, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00175, -0.00269, -0.72019, -0.69377], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993546, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.508, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00177, -0.00265, -0.72018, -0.69378], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993547, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.521, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.0017, -0.00261, -0.72016, -0.6938], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993548, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.533, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00168, -0.00257, -0.72013, -0.69383], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993549, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.518, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00171, -0.00256, -0.72014, -0.69382], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993550, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.563, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00169, -0.00256, -0.72014, -0.69382], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993551, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.543, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00169, -0.00256, -0.72014, -0.69383], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993552, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.556, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.0017, -0.00255, -0.72011, -0.69386], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993553, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.547, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00167, -0.00248, -0.7201, -0.69386], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993554, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.532, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00165, -0.00247, -0.72012, -0.69384], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993555, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.533, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00169, -0.00252, -0.72009, -0.69387], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993556, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.534, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00167, -0.00254, -0.72011, -0.69386], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993557, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.533, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00168, -0.00259, -0.72006, -0.6939], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993558, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.55, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00167, -0.00256, -0.72005, -0.69392], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993559, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.53, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00166, -0.00257, -0.72006, -0.69391], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993560, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.522, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00163, -0.00259, -0.72004, -0.69392], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993561, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.515, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00163, -0.00264, -0.72004, -0.69392], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993562, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.526, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00164, -0.00262, -0.72005, -0.69392], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993563, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.507, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.00161, -0.00262, -0.72002, -0.69394], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993564, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 10, "lidar_matched": true, "lidar_matching_score": 0.544, "wheel_slipping": false, "inter_constraint_count": 15, "good_constraint_count": 15}
+{"topic": "/tracked_pose", "pos": [1.19, 3.4925], "ori": 3.18, "quat": [-0.0016, -0.00264, -0.72003, -0.69393], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993565, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}

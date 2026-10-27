@@ -69,8 +69,11 @@ type Move struct {
 	Target     Pose
 	FailCode   int    // vendor failure code, valid when State == MoveFailed
 	FailReason string // vendor failure text, for logs and the error journal
-	UpdatedAt  time.Time
-	Raw        json.RawMessage // untouched vendor payload, stored as jsonb
+	// External marks a move this server did not start: one sent from the
+	// robot's own delivery app or its admin panel.
+	External  bool
+	UpdatedAt time.Time
+	Raw       json.RawMessage // untouched vendor payload, stored as jsonb
 }
 
 type Status struct {
@@ -78,8 +81,40 @@ type Status struct {
 	BatteryPct int // -1 when unknown
 	Charging   bool
 	Pose       *Pose
-	Detail     string // short vendor description for diagnostics
-	CheckedAt  time.Time
+	// Faults are reasons the robot must not be sent anywhere. A robot with
+	// a fault may accept a move and then not drive (docs/03, field test).
+	Faults    []Fault
+	Detail    string // short vendor description for diagnostics
+	CheckedAt time.Time
+}
+
+// CanMove reports whether the robot may be given a move now.
+func (s Status) CanMove() bool { return s.Online && len(s.Faults) == 0 }
+
+type FaultCode string
+
+const (
+	FaultEmergencyStop FaultCode = "emergency_stop"
+	// FaultManualControl: someone drives the robot by remote or by hand.
+	FaultManualControl FaultCode = "manual_control"
+	// FaultDrive: the wheels or their motors report an error.
+	FaultDrive        FaultCode = "drive_error"
+	FaultPositionLost FaultCode = "position_lost"
+	// FaultUnknownState: the robot answered but did not report the state
+	// the checks need, so it cannot be trusted to drive.
+	FaultUnknownState FaultCode = "state_unknown"
+)
+
+type Fault struct {
+	Code   FaultCode
+	Detail string // vendor text, for staff and logs
+}
+
+func (f Fault) String() string {
+	if f.Detail == "" {
+		return string(f.Code)
+	}
+	return string(f.Code) + ": " + f.Detail
 }
 
 type Map struct {

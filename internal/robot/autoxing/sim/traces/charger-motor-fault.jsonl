@@ -1,0 +1,54 @@
+{"enabled_topics": ["/tracked_pose", "/slam/state"]}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.448, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.449, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/robot/footprint", "footprint": [[0.1599, -0.2597], [0.1211, -0.2659], [0.0, -0.274], [-0.1211, -0.2659], [-0.1599, -0.2597], [-0.203, -0.2406], [-0.2276, -0.2093], [-0.2365, -0.1869], [-0.243, -0.1146], [-0.2476, -0.0006], [-0.2422, 0.1256], [-0.2351, 0.2072], [-0.1763, 0.2764], [-0.1184, 0.3124], [0.1184, 0.3124], [0.1763, 0.2764], [0.2351, 0.2072], [0.2422, 0.1256], [0.2476, -0.0006], [0.243, -0.1146], [0.2365, -0.1869], [0.2276, -0.2093], [0.203, -0.2406]]}
+{"topic": "/ws_connections", "connections": [{"id": "547366797216", "username": "iot", "email": ""}, {"id": "547290682368", "username": "py_axbot", "email": ""}, {"id": "547213726480", "username": "127.0.0.1", "email": ""}, {"id": "547212698144", "username": "127.0.0.1", "email": ""}]}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [8e-05, 0.00078, 0.70565, 0.70856], "cov": [[null, null], [null, null]]}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/planning_state"]}
+{"topic": "/planning_state", "action_id": 0, "action_type": "none", "creator": "", "move_state": "idle", "fail_reason": 0, "fail_reason_str": "none", "remaining_distance": 0.0, "target_poses": [], "move_intent": "none", "intent_target_pose": {"pos": [0.0, 0.0], "ori": 0.0}, "stuck_state": "none", "expected_cargo_action": "none", "going_back_to_charger": false, "charger_pose": {"pos": [0.0, 0.0], "ori": 0.0}, "map_uid": "6a6c7b24cab4f82b7b255d77"}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/battery_state", "/planning_state"]}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/battery_state", "/planning_state"]}
+{"topic": "/alerts", "stamp": 1792990295.398, "alerts": [{"code": 2006, "level": "error", "msg": "Amps left: BIT[15](DISCONNECT_ERROR)Amps right: BIT[15](DISCONNECT_ERROR)"}]}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/battery_state", "/planning_state"]}
+{"topic": "/battery_state", "secs": 1792993310, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/wheel_state", "/battery_state", "/planning_state"]}
+{"topic": "/wheel_state", "control_mode": "auto", "emergency_stop_pressed": false, "error_msg": "Amps left: BIT[15](DISCONNECT_ERROR)Amps right: BIT[15](DISCONNECT_ERROR)"}
+{"enabled_topics": ["/tracked_pose", "/slam/state", "/alerts", "/wheel_state", "/battery_state", "/planning_state", "/nearby_auto_doors"]}
+{"topic": "/nearby_auto_doors", "doors": []}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.451, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00012, 0.00077, 0.70565, 0.70856], "cov": [[null, null], [null, null]]}
+{"topic": "/wheel_state", "control_mode": "remote", "emergency_stop_pressed": false, "error_msg": "Amps left: BIT[15](DISCONNECT_ERROR)Amps right: BIT[15](DISCONNECT_ERROR)"}
+{"topic": "/battery_state", "secs": 1792993311, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.43, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00012, 0.0008, 0.70565, 0.70856], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993312, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.429, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00015, 0.00081, 0.70567, 0.70854], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993313, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.446, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00012, 0.00077, 0.70566, 0.70855], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993314, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.44, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00012, 0.00078, 0.70569, 0.70852], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993315, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.43, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.0001, 0.00076, 0.70567, 0.70854], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993316, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.458, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00013, 0.00079, 0.7057, 0.70851], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993317, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.433, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00016, 0.0008, 0.7057, 0.70852], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993318, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.452, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00021, 0.00079, 0.70569, 0.70852], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993319, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.441, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00021, 0.00078, 0.70569, 0.70852], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993320, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.439, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00022, 0.00079, 0.7057, 0.70851], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993321, "voltage": 28.7, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}
+{"topic": "/slam/state", "state": "positioning", "nav_sat_state": "no_fix", "reliable": true, "lidar_reliable": true, "position_quality": 8, "lidar_matched": true, "lidar_matching_score": 0.426, "wheel_slipping": false, "inter_constraint_count": 3, "good_constraint_count": 3}
+{"topic": "/tracked_pose", "pos": [1.1925, 3.5], "ori": 3.14, "quat": [0.00021, 0.00078, 0.7057, 0.70851], "cov": [[null, null], [null, null]]}
+{"topic": "/battery_state", "secs": 1792993322, "voltage": 28.6, "current": 0.0, "percentage": 1.0, "power_supply_status": "full", "temperature": 0.0}

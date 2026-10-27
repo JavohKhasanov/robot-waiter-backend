@@ -128,10 +128,17 @@ type Robot struct {
 	BatteryPct *int      `json:"battery_pct"`
 	Charging   bool      `json:"charging"`
 	Detail     string    `json:"detail,omitempty"`
-	Simulated  bool      `json:"simulated"`
+	// Faults keep the robot from being sent anywhere until they clear.
+	Faults    []RobotFault `json:"faults"`
+	Simulated bool         `json:"simulated"`
 	// Ready means kitchen and home points are set, so trips can be made.
 	Ready     bool      `json:"ready"`
 	CheckedAt time.Time `json:"checked_at"`
+}
+
+type RobotFault struct {
+	Code   string `json:"code"`
+	Detail string `json:"detail,omitempty"`
 }
 
 func FromRobot(r robots.Robot, st robot.Status) Robot {
@@ -139,6 +146,10 @@ func FromRobot(r robots.Robot, st robot.Status) Robot {
 		ID: r.ID, Name: r.Name, Trays: r.Trays, Online: st.Online, Charging: st.Charging, Detail: st.Detail,
 		Simulated: r.Driver == robots.DriverFake,
 		Ready:     r.KitchenPointID != "" && r.HomePointID != "", CheckedAt: st.CheckedAt,
+		Faults: make([]RobotFault, 0, len(st.Faults)),
+	}
+	for _, f := range st.Faults {
+		v.Faults = append(v.Faults, RobotFault{Code: string(f.Code), Detail: f.Detail})
 	}
 	if st.BatteryPct >= 0 {
 		b := st.BatteryPct

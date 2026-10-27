@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -43,25 +42,15 @@ func (d *Driver) Status(ctx context.Context) (robot.Status, error) {
 	st.Online = true
 	st.Detail = fmt.Sprintf("%s, axbot %s", info.Device.Model, info.AxbotVersion)
 
-	msgs, err := d.c.Topics(ctx, []string{"/tracked_pose", "/battery_state"}, 3*time.Second)
+	msgs, err := d.c.Topics(ctx, statusTopics, 3*time.Second)
 	if err != nil {
-		return st, nil // pose and battery are best effort; the robot answered
+		// The robot answered over HTTP but its state could not be read.
+		st.Faults = []robot.Fault{{Code: robot.FaultUnknownState, Detail: err.Error()}}
+		return st, nil
 	}
-	var pose struct {
-		Pos []float64 `json:"pos"`
-		Ori float64   `json:"ori"`
-	}
-	if json.Unmarshal(msgs["/tracked_pose"], &pose) == nil && len(pose.Pos) == 2 {
-		st.Pose = &robot.Pose{X: pose.Pos[0], Y: pose.Pos[1], Yaw: pose.Ori}
-	}
-	var bat struct {
-		Percentage float64 `json:"percentage"`
-		Status     string  `json:"power_supply_status"`
-	}
-	if msgs["/battery_state"] != nil && json.Unmarshal(msgs["/battery_state"], &bat) == nil {
-		st.BatteryPct = int(math.Round(bat.Percentage * 100))
-		st.Charging = bat.Status == "charging" || bat.Status == "full"
-	}
+	t := readTelemetry(msgs)
+	st.Pose, st.BatteryPct, st.Charging = t.pose, t.battery, t.charging
+	st.Faults = t.faults()
 	return st, nil
 }
 
@@ -123,8 +112,13 @@ func (d *Driver) CurrentMove(ctx context.Context) (robot.Move, bool, error) {
 	if len(ms) == 0 {
 		return robot.Move{}, false, nil
 	}
-	m := toMove(ms[0]) // newest first
-	return m, !m.State.Terminal(), nil
+	// The list is newest first and carries no target; the detail does.
+	m, err := d.c.Move(ctx, ms[0].ID)
+	if err != nil {
+		return robot.Move{}, false, err
+	}
+	mv := toMove(m)
+	return mv, !mv.State.Terminal(), nil
 }
 
 func toMove(m Move) robot.Move {
@@ -134,8 +128,12 @@ func toMove(m Move) robot.Move {
 		Target:     robot.Pose{X: m.TargetX, Y: m.TargetY},
 		FailCode:   m.FailReason,
 		FailReason: m.FailReasonStr,
+		External:   m.Creator != creator,
 		UpdatedAt:  time.Now(),
 		Raw:        raw,
+	}
+	if m.TargetOri != nil {
+		out.Target.Yaw = *m.TargetOri
 	}
 	switch strings.ToLower(m.State) {
 	case "succeeded":

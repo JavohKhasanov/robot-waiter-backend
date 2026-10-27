@@ -46,10 +46,14 @@ type Runner struct {
 	mu        sync.Mutex
 	homeFails map[uuid.UUID]int
 	warned    map[uuid.UUID]time.Time
+	held      map[uuid.UUID]robot.FaultCode // the fault a trip waits out
 }
 
 func NewRunner(svc *Service, log *slog.Logger) *Runner {
-	return &Runner{svc: svc, log: log, homeFails: map[uuid.UUID]int{}, warned: map[uuid.UUID]time.Time{}}
+	return &Runner{
+		svc: svc, log: log,
+		homeFails: map[uuid.UUID]int{}, warned: map[uuid.UUID]time.Time{}, held: map[uuid.UUID]robot.FaultCode{},
+	}
 }
 
 // Run ticks until ctx ends. A dispatch, handover or cancel kicks it early.
@@ -111,14 +115,14 @@ func (r *Runner) step(ctx context.Context, row dbq.Trip) (bool, error) {
 	}
 	switch t.Status {
 	case StatusDelivering:
-		return r.deliver(ctx, t, d, points)
+		return r.deliver(ctx, t, rb, d, points)
 	case StatusReturning:
 		return r.returnHome(ctx, t, rb, d, points)
 	}
 	return false, nil
 }
 
-func (r *Runner) deliver(ctx context.Context, t Trip, d robot.Driver, points map[string]robot.Point) (bool, error) {
+func (r *Runner) deliver(ctx context.Context, t Trip, rb robots.Robot, d robot.Driver, points map[string]robot.Point) (bool, error) {
 	if t.CurrentStop == nil || *t.CurrentStop >= len(t.Stops) {
 		return r.mutate(ctx, t, func(q *dbq.Queries, row dbq.Trip) error {
 			u := tripUpdate(row, dbq.UpdateTripParams{Status: string(StatusReturning)})
@@ -133,6 +137,9 @@ func (r *Runner) deliver(ctx context.Context, t Trip, d robot.Driver, points map
 	}
 	switch st.Status {
 	case StopPending:
+		if held, err := r.hold(ctx, t, rb, map[string]any{"table": st.TableNumber}); held || err != nil {
+			return false, err
+		}
 		return r.startStop(ctx, t, st, d, p)
 	case StopStarting:
 		return r.recoverStop(ctx, t, st, d, p)
@@ -198,7 +205,7 @@ func (r *Runner) recoverStop(ctx context.Context, t Trip, st Stop, d robot.Drive
 		return false, fmt.Errorf("trips: current move: %w", err)
 	}
 	q := r.svc.store.Q()
-	ours := mv.ID != "" && (active || mv.State == robot.MoveSucceeded) &&
+	ours := mv.ID != "" && !mv.External && (active || mv.State == robot.MoveSucceeded) &&
 		math.Hypot(mv.Target.X-p.Pose.X, mv.Target.Y-p.Pose.Y) <= adoptRadius
 	if !ours {
 		back := int32(max(st.Attempts-1, 0))
@@ -238,9 +245,20 @@ func (r *Runner) watchStop(ctx context.Context, t Trip, st Stop, d robot.Driver)
 	case robot.MoveCancelled:
 		// Someone stopped the robot by hand; do not fight them by sending
 		// it anywhere. The kitchen decides what happens next.
-		return r.failTrip(ctx, t, "the robot was stopped on its screen")
+		return r.failTrip(ctx, t, cancelReason(ctx, d, "the robot was stopped on its screen"))
 	}
 	return false, nil
+}
+
+// cancelReason tells a move stopped on the robot from one replaced by a
+// task given in the robot's own app.
+func cancelReason(ctx context.Context, d robot.Driver, stopped string) string {
+	ctx, cancel := context.WithTimeout(ctx, robotTimeout)
+	defer cancel()
+	if cur, active, err := d.CurrentMove(ctx); err == nil && active && cur.External {
+		return "the robot was given another task in its own app"
+	}
+	return stopped
 }
 
 func (r *Runner) arrive(ctx context.Context, t Trip, st Stop) (bool, error) {
@@ -336,6 +354,9 @@ func (r *Runner) returnHome(ctx context.Context, t Trip, rb robots.Robot, d robo
 		if !ok {
 			return r.failTrip(ctx, t, "the robot's home point is not on its map")
 		}
+		if held, err := r.hold(ctx, t, rb, map[string]any{"home": true}); held || err != nil {
+			return false, err
+		}
 		mctx, cancel := context.WithTimeout(ctx, robotTimeout)
 		mv, err := d.StartMove(mctx, robot.MoveRequest{Point: home, Dock: home.Kind == robot.PointCharger, Key: fmt.Sprintf("trip:%s:home", t.ID)})
 		cancel()
@@ -376,7 +397,7 @@ func (r *Runner) returnHome(ctx context.Context, t Trip, rb robots.Robot, d robo
 		return r.homeFailed(ctx, t, moveFailure(mv))
 	case robot.MoveCancelled:
 		r.forget(t.ID)
-		return r.failTrip(ctx, t, "the robot was stopped on its way home")
+		return r.failTrip(ctx, t, cancelReason(ctx, d, "the robot was stopped on its way home"))
 	}
 	return false, nil
 }
@@ -397,6 +418,38 @@ func (r *Runner) homeFailed(ctx context.Context, t Trip, reason string) (bool, e
 			"home": true, "attempt": fails, "reason": reason, "retrying": true,
 		})
 	})
+}
+
+// hold keeps a trip from sending its robot anywhere while the robot
+// reports a fault: a robot with one takes the move and stands still. No
+// attempt is spent. The kitchen is told once per fault; the robot card
+// shows it until it clears.
+func (r *Runner) hold(ctx context.Context, t Trip, rb robots.Robot, detail map[string]any) (bool, error) {
+	st := r.svc.robots.Status(ctx, rb)
+	r.mu.Lock()
+	prev := r.held[t.ID]
+	if len(st.Faults) == 0 {
+		delete(r.held, t.ID)
+		r.mu.Unlock()
+		return false, nil
+	}
+	f := st.Faults[0]
+	r.held[t.ID] = f.Code
+	r.mu.Unlock()
+	if prev == f.Code {
+		return true, nil
+	}
+	r.log.Warn("trips: robot has a fault, holding the trip", "trip", t.ID, "robot", rb.Name, "fault", f.String())
+	detail["fault"], detail["reason"], detail["retrying"] = f.Code, f.String(), true
+	told, err := r.mutate(ctx, t, func(q *dbq.Queries, row dbq.Trip) error {
+		return r.svc.write(ctx, q, row, tripUpdate(row, dbq.UpdateTripParams{}), events.TripProblem, detail)
+	})
+	if !told {
+		r.mu.Lock()
+		delete(r.held, t.ID) // tell on the next tick instead
+		r.mu.Unlock()
+	}
+	return true, err
 }
 
 // mutate applies fn to the locked trip if nobody changed it since t was
@@ -436,6 +489,7 @@ func (r *Runner) forget(tripID uuid.UUID) {
 	r.mu.Lock()
 	delete(r.homeFails, tripID)
 	delete(r.warned, tripID)
+	delete(r.held, tripID)
 	r.mu.Unlock()
 }
 

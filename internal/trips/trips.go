@@ -252,6 +252,18 @@ func (s *Service) ConfirmLoading(ctx context.Context, restaurantID, id uuid.UUID
 // Dispatch sends the robot. It refuses a trip whose loading was not
 // confirmed, through the API as well as the interface (TZ 5.2.3).
 func (s *Service) Dispatch(ctx context.Context, restaurantID, id uuid.UUID, actor events.Actor) (Trip, error) {
+	// Asked before the transaction: it may wait seconds on the robot.
+	if t, err := s.Get(ctx, restaurantID, id); err != nil {
+		return Trip{}, err
+	} else if t.Status == StatusLoading && t.LoadedAt != nil {
+		rb, err := s.robots.Get(ctx, restaurantID, t.RobotID)
+		if err != nil {
+			return Trip{}, err
+		}
+		if err := s.robots.CheckCanMove(ctx, rb); err != nil {
+			return Trip{}, err
+		}
+	}
 	err := s.store.InTx(ctx, func(q *dbq.Queries) error {
 		t, err := lock(ctx, q, restaurantID, id)
 		if err != nil {

@@ -11,6 +11,25 @@ import (
 	"github.com/google/uuid"
 )
 
+const deactivateRobot = `-- name: DeactivateRobot :execrows
+UPDATE robots SET is_active = false, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2 AND is_active
+`
+
+type DeactivateRobotParams struct {
+	RestaurantID uuid.UUID
+	ID           uuid.UUID
+}
+
+// The robot leaves the fleet; its trips stay. UpsertRobot brings it back.
+func (q *Queries) DeactivateRobot(ctx context.Context, arg DeactivateRobotParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deactivateRobot, arg.RestaurantID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteRobotPoints = `-- name: DeleteRobotPoints :exec
 DELETE FROM robot_points WHERE robot_id = $1
 `

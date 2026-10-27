@@ -25,11 +25,12 @@ type Driver struct {
 	clock  clock.Clock
 	points []robot.Point
 
-	mu    sync.Mutex
-	pose  robot.Pose
-	seq   int
-	moves map[string]*move
-	cur   string
+	mu     sync.Mutex
+	pose   robot.Pose
+	seq    int
+	moves  map[string]*move
+	cur    string
+	faults []robot.Fault
 }
 
 type move struct {
@@ -84,8 +85,16 @@ func (d *Driver) Status(context.Context) (robot.Status, error) {
 	moving := d.moves[d.cur] != nil && !d.moves[d.cur].m.State.Terminal()
 	return robot.Status{
 		Online: true, BatteryPct: 87, Charging: !moving && d.atChargerLocked(pose),
-		Pose: &pose, Detail: "simulated robot", CheckedAt: d.clock.Now(),
+		Pose: &pose, Faults: d.faults, Detail: "simulated robot", CheckedAt: d.clock.Now(),
 	}, nil
+}
+
+// SetFaults makes Status report faults until they are set again; moves
+// still run, as the fake only plays the report.
+func (d *Driver) SetFaults(fs ...robot.Fault) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.faults = fs
 }
 
 func (d *Driver) Points(context.Context) (robot.Map, []robot.Point, error) {

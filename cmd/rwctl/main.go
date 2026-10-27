@@ -15,7 +15,7 @@
 //	rwctl robot add -name Mars -addr 192.168.100.192   register for deliveries
 //	rwctl robot route -name Mars -kitchen A -home S    where it loads and waits
 //	rwctl robot table -name Mars -table 3 -point B     which point is table 3
-//	rwctl robot sync -name Mars | list
+//	rwctl robot sync -name Mars | remove -name Sim | list
 package main
 
 import (
@@ -48,7 +48,7 @@ const usage = `usage:
   rwctl robot add -name NAME [-addr ADDR] [-trays N] [-driver autoxing_local|fake]
   rwctl robot route -name NAME -kitchen POINT -home POINT
   rwctl robot table -name NAME -table N [-point POINT]
-  rwctl robot sync -name NAME | list`
+  rwctl robot sync -name NAME | remove -name NAME | list`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {

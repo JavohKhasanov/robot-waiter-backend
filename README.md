@@ -42,6 +42,8 @@ For HTTPS (needed for the screen wake lock) see `deploy/Caddyfile`.
 ```
 cmd/server        wiring only
 cmd/seed          demo data loader
+cmd/rwctl         admin CLI: users, robots, tables
+cmd/axsim         simulated AutoXing robot for work without hardware
 db/schema.sql     desired schema — source for Atlas and sqlc
 db/queries/       sqlc queries (the only place SQL is written)
 migrations/       Atlas versioned migrations — generated, never hand-edited
@@ -53,7 +55,9 @@ internal/
   events/         domain events (written in the same tx) and the LISTEN relay
   realtime/       WebSocket hub and the projector: committed event -> screens
   httpapi/        handlers: parse, validate, call a service, render
-  robot/          robot Driver interface (implementations come with trips)
+  robot/          robot Driver interface; fake (in memory), autoxing/local (LAN),
+                  autoxing/sim (the LAN API replaying traces from the demo robot)
+  robots/ trips/  robot registry and status; multi-stop trips and their runner
   pos/            POS Connector interface + Noop
   dbq/            sqlc output — do not edit
 ```
@@ -124,6 +128,36 @@ order with `200` and `Idempotent-Replayed: true`; a different body is `422`.
   go run ./cmd/rwctl user passwd -login dilshod
   go run ./cmd/rwctl user disable -login dilshod
   ```
+
+## Working without the robot
+
+`cmd/axsim` serves the AutoXing LAN API (REST and the topic WebSocket) on
+:8090. It replays telemetry recorded on the client's robot on 26.10.2026
+(battery, positioning, wheel state, alerts) on its Floor1 map, and drives
+moves itself in a straight line, because no recording of the robot driving
+exists yet. The server talks to it through the real `autoxing_local`
+driver, so setting it up is the same rehearsal as for the robot:
+
+```sh
+go run ./cmd/axsim                              # healthy, docked
+go run ./cmd/axsim -trace charger-motor-fault   # as found: motor fault, then remote control
+go run ./cmd/rwctl robot add -name Sim -addr 127.0.0.1:8090 -serial ""
+go run ./cmd/rwctl robot route -name Sim -kitchen B -home "Charging pile 1046I"
+go run ./cmd/rwctl robot table -name Sim -table 4 -point D
+go run ./cmd/rwctl robot remove -name Sim       # before a demo with the real one
+```
+
+Faults the recordings lack are injected while it runs:
+`curl -d '{"emergency_stop": true}' 127.0.0.1:8090/_sim/state`, then
+`'{"reset": true}'`; `curl -d '{"code": 15}' 127.0.0.1:8090/_sim/fail`
+fails the current move; `curl 127.0.0.1:8090/_sim` shows its state.
+New recordings from `tools/robot-watch.py` (in the project folder) replay
+with `-trace path/to/trace.jsonl`.
+
+A robot whose `/wheel_state` reports an error, a mode other than `auto` or
+the emergency stop, or whose position is lost, is not sent anywhere:
+dispatch and errands answer `409 robot_fault`, and a trip already out
+waits for the fault to clear without spending attempts.
 
 ## Tests
 

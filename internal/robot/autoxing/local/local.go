@@ -165,16 +165,21 @@ func pointKind(t int) robot.PointKind {
 	}
 }
 
+// Move is a move record. CarPad's own deliveries show creator
+// "control_unit" and type "none"; ours carry creator "robot-waiter".
 type Move struct {
-	ID            int     `json:"id"`
-	Creator       string  `json:"creator"`
-	Type          string  `json:"type"`
-	State         string  `json:"state"` // idle | moving | succeeded | failed | cancelled
-	TargetX       float64 `json:"target_x"`
-	TargetY       float64 `json:"target_y"`
-	FailReason    int     `json:"fail_reason"`
-	FailReasonStr string  `json:"fail_reason_str"`
-	CreateTime    int64   `json:"create_time"`
+	ID      int    `json:"id"`
+	Creator string `json:"creator"`
+	Type    string `json:"type"`
+	State   string `json:"state"` // idle | moving | succeeded | failed | cancelled
+	// Targets are only in the detail (/chassis/moves/{id}), not the list.
+	TargetX       float64  `json:"target_x"`
+	TargetY       float64  `json:"target_y"`
+	TargetOri     *float64 `json:"target_ori"`
+	FailReason    int      `json:"fail_reason"`
+	FailReasonStr string   `json:"fail_reason_str"`
+	CreateTime    int64    `json:"create_time"`
+	ModifiedTime  int64    `json:"last_modified_time"`
 }
 
 func (m Move) Terminal() bool {

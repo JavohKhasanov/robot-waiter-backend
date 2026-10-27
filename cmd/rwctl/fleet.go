@@ -28,8 +28,9 @@ import (
 //	rwctl robot sync -name Mars                 re-read the robot's map points
 //	rwctl robot route -name Mars -kitchen A -home S
 //	rwctl robot table -name Mars -table 3 -point B
+//	rwctl robot remove -name Sim                leave the fleet; history stays
 //	rwctl robot list
-var fleetCommands = map[string]bool{"add": true, "sync": true, "route": true, "table": true, "list": true}
+var fleetCommands = map[string]bool{"add": true, "sync": true, "route": true, "table": true, "remove": true, "list": true}
 
 func runFleet(cmd string, args []string) error {
 	fs := flag.NewFlagSet("robot "+cmd, flag.ContinueOnError)
@@ -88,6 +89,22 @@ func runFleet(cmd string, args []string) error {
 	switch cmd {
 	case "sync":
 		return syncRobot(ctx, svc, r)
+	case "remove":
+		if _, err := store.Q().GetActiveTripForRobot(ctx, r.ID); err == nil {
+			return fmt.Errorf("%s is on a trip; finish or cancel it first", r.Name)
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		n, err := store.Q().DeactivateRobot(ctx, dbq.DeactivateRobotParams{RestaurantID: rest.ID, ID: r.ID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			fmt.Printf("%s is not in the fleet\n", r.Name)
+			return nil
+		}
+		fmt.Printf("%s left the fleet; its trips stay. `rwctl robot add -name %q …` brings it back.\n", r.Name, r.Name)
+		return nil
 	case "route":
 		k, err := findPoint(ctx, svc, r, *kitchen)
 		if err != nil {

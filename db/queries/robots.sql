@@ -26,6 +26,11 @@ SELECT * FROM robots WHERE restaurant_id = $1 AND name = $2;
 UPDATE robots SET kitchen_point_id = $3, home_point_id = $4, updated_at = now()
 WHERE restaurant_id = $1 AND id = $2;
 
+-- name: DeactivateRobot :execrows
+-- The robot leaves the fleet; its trips stay. UpsertRobot brings it back.
+UPDATE robots SET is_active = false, updated_at = now()
+WHERE restaurant_id = $1 AND id = $2 AND is_active;
+
 -- name: SetRobotMap :exec
 UPDATE robots SET map_id = $2, updated_at = now() WHERE id = $1;
 

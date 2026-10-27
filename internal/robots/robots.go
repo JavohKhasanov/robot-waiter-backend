@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -239,6 +240,9 @@ func (s *Service) Errand(ctx context.Context, r Robot, pointID string) (robot.Mo
 	if !ok {
 		return robot.Move{}, apperr.Validation(map[string]string{"point": "unknown point; sync the robot's points"})
 	}
+	if err := s.CheckCanMove(ctx, r); err != nil {
+		return robot.Move{}, err
+	}
 	d, err := s.Driver(r)
 	if err != nil {
 		return robot.Move{}, err
@@ -248,6 +252,21 @@ func (s *Service) Errand(ctx context.Context, r Robot, pointID string) (robot.Mo
 		return robot.Move{}, fmt.Errorf("robots: send %s to %s: %w", r.Name, p.Name, err)
 	}
 	return mv, nil
+}
+
+// CheckCanMove refuses to send a robot that reports a fault: it would take
+// the move and stand still (docs/03, field test). An unreachable robot is
+// not refused here; callers that wait for it decide.
+func (s *Service) CheckCanMove(ctx context.Context, r Robot) error {
+	st := s.Status(ctx, r)
+	if len(st.Faults) == 0 {
+		return nil
+	}
+	msgs := make([]string, 0, len(st.Faults))
+	for _, f := range st.Faults {
+		msgs = append(msgs, f.String())
+	}
+	return apperr.Conflict("robot_fault", "the robot cannot drive now: "+strings.Join(msgs, "; "))
 }
 
 func fromRow(r dbq.Robot) Robot {
