@@ -1,7 +1,7 @@
 -include .env
 export
 
-.PHONY: env db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down sim sim-robot sim-robot-off
+.PHONY: env db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down sim sim-robot sim-robot-off backup restore
 
 env: ## create .env with fresh secrets (keeps an existing .env)
 	@test -f .env && echo ".env exists, leaving it alone" || ( \
@@ -75,3 +75,13 @@ sim-robot-off: ## back to the in-memory Demo robot
 	go run ./cmd/rwctl robot add -name "Demo robot" -driver fake -serial ""
 	go run ./cmd/rwctl robot route -name "Demo robot" -kitchen Kitchen -home Charger
 	@for tp in $(SIM_TABLES); do go run ./cmd/rwctl robot table -name "Demo robot" -table $${tp%%:*} -point T$${tp%%:*} || exit 1; done
+
+backup: ## back up the database and photos now into BACKUP_DIR (./var/backups)
+	docker compose run --rm backup now
+
+restore: ## make restore file=db-YYYYMMDD-HHMMSS.dump [media=media-....tar.gz]: replace the data with a backup
+	@test -n "$(file)" || (echo "usage: make restore file=db-....dump [media=media-....tar.gz]"; ls -1 $${BACKUP_DIR:-./var/backups}; exit 2)
+	-docker compose stop server
+	docker compose run --rm backup restore $(file)
+	$(if $(media),docker compose run --rm backup restore-media $(media))
+	-docker compose start server

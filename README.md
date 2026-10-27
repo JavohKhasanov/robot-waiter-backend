@@ -165,6 +165,22 @@ the emergency stop, or whose position is lost, is not sent anywhere:
 dispatch and errands answer `409 robot_fault`, and a trip already out
 waits for the fault to clear without spending attempts.
 
+## Backups
+
+The `backup` service (profiles `app` and `demo`) dumps the database and
+archives the dish photos every night at `BACKUP_AT` (03:30 Tashkent by
+default) into `BACKUP_DIR` (`./var/backups`) and deletes what is older than
+`BACKUP_KEEP_DAYS` (30). Copy that folder off the machine as well.
+
+```sh
+make backup                                   # one now
+make restore file=db-20261027-192038.dump media=media-20261027-192038.tar.gz
+```
+
+`restore` stops the server, loads the dump in one transaction (a failed
+restore changes nothing), replaces the photos if `media=` is given, and
+starts the server again.
+
 ## Tests
 
 `make test` runs everything; integration tests create a throwaway
