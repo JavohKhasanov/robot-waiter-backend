@@ -108,5 +108,14 @@ func (s *Service) Authenticate(ctx context.Context, key string) (auth.Device, er
 			return auth.Device{}, fmt.Errorf("devices: touch: %w", err)
 		}
 	}
-	return auth.Device{ID: d.ID, RestaurantID: d.RestaurantID, Name: d.Name}, nil
+	return auth.Device{ID: d.ID, RestaurantID: d.RestaurantID, Name: d.Name, RobotID: d.RobotID}, nil
+}
+
+// MountOnRobot records which robot a screen is mounted on; delivery
+// screens follow that robot's trips.
+func (s *Service) MountOnRobot(ctx context.Context, d auth.Device, robotID *uuid.UUID) error {
+	if err := s.store.Q().SetDeviceRobot(ctx, dbq.SetDeviceRobotParams{RestaurantID: d.RestaurantID, ID: d.ID, RobotID: robotID}); err != nil {
+		return fmt.Errorf("devices: mount on robot: %w", err)
+	}
+	return nil
 }

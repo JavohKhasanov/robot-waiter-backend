@@ -26,9 +26,31 @@ const (
 	OrderReady          = "order.ready"
 	OrderCancelled      = "order.cancelled"
 	OrderClosed         = "order.closed"
+	OrderLoaded         = "order.loaded"
+	OrderUnloaded       = "order.unloaded"
+	OrderDelivering     = "order.delivering"
+	OrderAtTable        = "order.at_table"
+	OrderDelivered      = "order.delivered"
+	OrderNotReceived    = "order.not_received"
+
+	TripCreated    = "trip.created"
+	TripLoaded     = "trip.loaded"
+	TripDispatched = "trip.dispatched"
+	TripMoving     = "trip.moving"
+	TripArrived    = "trip.arrived"
+	TripWrongTray  = "trip.wrong_tray"
+	TripHandover   = "trip.handover"
+	TripReturning  = "trip.returning"
+	TripCompleted  = "trip.completed"
+	TripCancelled  = "trip.cancelled"
+	TripFailed     = "trip.failed"
+	TripProblem    = "trip.problem"
 )
 
-const AggregateOrder = "order"
+const (
+	AggregateOrder = "order"
+	AggregateTrip  = "trip"
+)
 
 // ActorType says who caused a change.
 type ActorType string

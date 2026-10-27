@@ -38,6 +38,8 @@ type Device struct {
 	ID           uuid.UUID
 	RestaurantID uuid.UUID
 	Name         string
+	// RobotID is the robot the screen is mounted on, if any.
+	RobotID *uuid.UUID
 }
 
 type staffKey struct{}

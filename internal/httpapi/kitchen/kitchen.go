@@ -18,11 +18,15 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 type Handler struct {
 	Restaurants *restaurant.Service
 	Orders      *orders.Service
+	Robots      *robots.Service
+	Trips       *trips.Service
 	Clock       clock.Clock
 }
 
@@ -34,6 +38,7 @@ func (h *Handler) Register(g *echo.Group) {
 	g.POST("/orders/:id/items/:item/ready", h.itemReady(true))
 	g.DELETE("/orders/:id/items/:item/ready", h.itemReady(false))
 	g.POST("/orders/:id/cancel", h.cancel)
+	h.registerRobots(g)
 }
 
 type boardResponse struct {

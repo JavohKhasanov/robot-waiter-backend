@@ -46,6 +46,7 @@ type Device struct {
 	KeyHash      []byte
 	KeyPrefix    string
 	PairedBy     *uuid.UUID
+	RobotID      *uuid.UUID
 	LastSeenAt   *time.Time
 	RevokedAt    *time.Time
 	CreatedAt    time.Time
@@ -91,6 +92,19 @@ type DomainEvent struct {
 	ActorType        string
 	ActorID          *uuid.UUID
 	OccurredAt       time.Time
+}
+
+type HandoverLog struct {
+	ID           int64
+	RestaurantID uuid.UUID
+	TripID       uuid.UUID
+	StopID       uuid.UUID
+	TableID      uuid.UUID
+	OrderID      *uuid.UUID
+	Tray         *int32
+	Result       string
+	DeviceID     *uuid.UUID
+	CreatedAt    time.Time
 }
 
 type MenuCategory struct {
@@ -162,6 +176,73 @@ type Restaurant struct {
 	Settings      []byte
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type Robot struct {
+	ID             uuid.UUID
+	RestaurantID   uuid.UUID
+	Name           string
+	Driver         string
+	Address        *string
+	Serial         *string
+	Trays          int32
+	MapID          *string
+	KitchenPointID *string
+	HomePointID    *string
+	IsActive       bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type RobotPoint struct {
+	RobotID    uuid.UUID
+	PointID    string
+	Name       string
+	Kind       string
+	VendorType int32
+	MapID      string
+	X          float64
+	Y          float64
+	Yaw        float64
+	SyncedAt   time.Time
+}
+
+type Trip struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	RobotID      uuid.UUID
+	Status       string
+	Version      int32
+	CurrentStop  *int32
+	HomeMoveRef  *string
+	Failure      *string
+	CreatedBy    *uuid.UUID
+	LoadedBy     *uuid.UUID
+	LoadedAt     *time.Time
+	DispatchedAt *time.Time
+	FinishedAt   *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type TripSlot struct {
+	TripID  uuid.UUID
+	Tray    int32
+	OrderID uuid.UUID
+	StopID  uuid.UUID
+}
+
+type TripStop struct {
+	ID        uuid.UUID
+	TripID    uuid.UUID
+	Position  int32
+	TableID   uuid.UUID
+	PointID   string
+	Status    string
+	MoveRef   *string
+	Attempts  int32
+	ArrivedAt *time.Time
+	DoneAt    *time.Time
 }
 
 type User struct {

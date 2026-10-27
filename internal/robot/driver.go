@@ -1,8 +1,9 @@
 // Package robot is the boundary between the server and robot hardware.
 // Nothing outside a driver implementation knows which vendor or API sits
-// behind it. Planned implementations: fake (development without hardware),
-// autoxing/local (primary, LAN REST + WebSocket on the robot) and
-// autoxing/cloud (fallback, remote monitoring).
+// behind it. Implementations: fake (development without hardware) and
+// autoxing/local (the robot's LAN API). An AutoXing cloud driver, where the
+// vendor's delivery app runs the whole trip, comes later as an extra
+// capability; see docs/03 §M4.
 package robot
 
 import (
@@ -12,34 +13,39 @@ import (
 	"time"
 )
 
-// Driver is the only path from the server to a robot.
+// Driver controls one robot.
 //
-// A move has exactly one destination: the AutoXing local Move API accepts
-// one target at a time. Multi-stop trips are a domain concept owned by the
-// trips service, which issues moves one by one and owns waiting at tables,
-// handover, polling and retries. Keeping that logic out of drivers means
-// every vendor gets the same trip behaviour.
+// A move has exactly one destination. Multi-stop trips are a domain concept
+// owned by the trips service, which issues moves one by one and owns
+// waiting at tables, handover, polling and retries, so every vendor gets
+// the same trip behaviour.
 type Driver interface {
-	ListRobots(ctx context.Context) ([]Robot, error)
-	ListPoints(ctx context.Context, robotID string) ([]Point, error)
+	// Status reads connectivity, battery and pose. An unreachable robot is
+	// reported as Online=false with a nil error.
+	Status(ctx context.Context) (Status, error)
 
-	// StartMove sends the robot to one point. req.Key identifies the move;
-	// drivers that support client keys pass it on. Exactly-once delivery is
-	// guaranteed by the server's task table, not by the driver.
+	// Points lists the named points of the map the robot is on.
+	Points(ctx context.Context) (Map, []Point, error)
+
+	// StartMove sends the robot to one point and returns the move.
 	StartMove(ctx context.Context, req MoveRequest) (Move, error)
-	CancelMove(ctx context.Context, robotID, moveID string) error
-	GetMove(ctx context.Context, robotID, moveID string) (Move, error)
+	GetMove(ctx context.Context, moveID string) (Move, error)
+	CancelMove(ctx context.Context, moveID string) error
 
-	// Watch streams robot and move updates until ctx ends; the channel is
-	// closed then. Delivery is best effort and may skip updates while the
-	// driver reconnects, so callers must also poll GetMove.
-	Watch(ctx context.Context) (<-chan Event, error)
+	// CurrentMove returns the move the robot is executing, if any. After a
+	// server restart it lets a trip adopt a move it started but did not
+	// record.
+	CurrentMove(ctx context.Context) (Move, bool, error)
 }
 
 type MoveRequest struct {
-	RobotID string
-	PointID string
-	Key     string // e.g. "trip:<id>:stop:<n>"
+	Point Point
+	// Dock asks the robot to dock with the charger instead of only reaching
+	// the point (return to a charging pile).
+	Dock bool
+	// Key identifies the move for logs and idempotent retries,
+	// e.g. "trip:<id>:stop:<n>".
+	Key string
 }
 
 type MoveState string
@@ -59,24 +65,26 @@ func (s MoveState) Terminal() bool {
 
 type Move struct {
 	ID         string
-	RobotID    string
-	PointID    string
 	State      MoveState
+	Target     Pose
 	FailCode   int    // vendor failure code, valid when State == MoveFailed
 	FailReason string // vendor failure text, for logs and the error journal
 	UpdatedAt  time.Time
 	Raw        json.RawMessage // untouched vendor payload, stored as jsonb
 }
 
-type Robot struct {
-	ID         string // vendor identifier (serial number)
-	Name       string
+type Status struct {
 	Online     bool
-	Busy       bool
+	BatteryPct int // -1 when unknown
 	Charging   bool
-	BatteryPct int
 	Pose       *Pose
-	UpdatedAt  time.Time
+	Detail     string // short vendor description for diagnostics
+	CheckedAt  time.Time
+}
+
+type Map struct {
+	ID   string
+	Name string
 }
 
 type PointKind string
@@ -105,33 +113,8 @@ type Pose struct {
 	X, Y, Yaw float64
 }
 
-type AlertLevel string
-
-const (
-	AlertInfo    AlertLevel = "info"
-	AlertWarning AlertLevel = "warning"
-	AlertError   AlertLevel = "error"
-)
-
-type Alert struct {
-	Code    string
-	Level   AlertLevel
-	Message string
-}
-
-// Event is one update from a robot. Exactly one of Robot, Move or Alert is set.
-type Event struct {
-	RobotID string
-	At      time.Time
-	Robot   *Robot
-	Move    *Move
-	Alert   *Alert
-}
-
 var (
-	ErrRobotNotFound = errors.New("robot: robot not found")
-	ErrMoveNotFound  = errors.New("robot: move not found")
-	ErrPointNotFound = errors.New("robot: point not found")
+	ErrMoveNotFound = errors.New("robot: move not found")
 	// ErrUnavailable wraps transient failures: timeouts, robot offline,
 	// connection refused. Callers may retry these with backoff.
 	ErrUnavailable = errors.New("robot: unavailable")

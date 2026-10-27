@@ -13,7 +13,7 @@ import (
 )
 
 const getActiveDeviceByKeyHash = `-- name: GetActiveDeviceByKeyHash :one
-SELECT id, restaurant_id, name, kind, last_seen_at
+SELECT id, restaurant_id, name, kind, robot_id, last_seen_at
 FROM devices
 WHERE key_hash = $1 AND revoked_at IS NULL
 `
@@ -23,6 +23,7 @@ type GetActiveDeviceByKeyHashRow struct {
 	RestaurantID uuid.UUID
 	Name         string
 	Kind         string
+	RobotID      *uuid.UUID
 	LastSeenAt   *time.Time
 }
 
@@ -34,6 +35,7 @@ func (q *Queries) GetActiveDeviceByKeyHash(ctx context.Context, keyHash []byte) 
 		&i.RestaurantID,
 		&i.Name,
 		&i.Kind,
+		&i.RobotID,
 		&i.LastSeenAt,
 	)
 	return i, err

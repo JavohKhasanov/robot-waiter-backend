@@ -23,6 +23,8 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 type wsMessage struct {
@@ -46,8 +48,10 @@ func TestOrderReachesKitchenOverWebSocket(t *testing.T) {
 		t.Fatalf("restaurant: %v", err)
 	}
 	svc := orders.NewService(store, clock.System{})
+	robotsSvc := robots.NewService(store, clock.System{})
+	tripsSvc := trips.NewService(store, svc, robotsSvc, restaurant.NewService(store), clock.System{})
 	hub := realtime.NewHub(log)
-	projector := realtime.NewProjector(hub, svc, log)
+	projector := realtime.NewProjector(hub, svc, tripsSvc, robotsSvc, log)
 	relay := events.NewRelay(store.ConnConfig(), log)
 	relay.Subscribe(projector.Handle)
 	go func() {

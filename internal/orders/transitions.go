@@ -161,6 +161,35 @@ func (s *Service) Cancel(ctx context.Context, restaurantID, id uuid.UUID, reason
 	})
 }
 
+// TransitionInTx moves an order to `to` inside the caller's transaction, so
+// trips change orders and themselves atomically. A target the order has
+// already reached is a no-op; a step the state machine forbids is a conflict.
+func (s *Service) TransitionInTx(ctx context.Context, q *dbq.Queries, restaurantID, id uuid.UUID, to Status, eventType string, actor events.Actor, reason string) error {
+	cur, err := q.GetOrderForUpdate(ctx, dbq.GetOrderForUpdateParams{RestaurantID: restaurantID, ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return apperr.NotFound("order_not_found", "order not found")
+	}
+	if err != nil {
+		return fmt.Errorf("orders: lock %s: %w", id, err)
+	}
+	from := Status(cur.Status)
+	if from == to {
+		return nil
+	}
+	if !CanTransition(from, to) {
+		if from.Reached(to) && progress[to] > progress[StatusReady] {
+			return nil // a later step already happened
+		}
+		return transitionConflict(from, "move to "+string(to))
+	}
+	p := plan{to: to, events: []planEvent{statusEvent(eventType, from, to)}}
+	if reason != "" {
+		p.reason = &reason
+		p.events[0].payload["reason"] = reason
+	}
+	return s.apply(ctx, q, restaurantID, cur, p, actor)
+}
+
 type decideFunc func(q *dbq.Queries, cur dbq.Order, items []dbq.OrderItem) (plan, error)
 
 // mutate is the single write path for existing orders: lock the row,

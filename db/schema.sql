@@ -180,6 +180,41 @@ CREATE TABLE auth_sessions (
 
 CREATE INDEX auth_sessions_family_idx ON auth_sessions (family_id);
 
+-- Robots registered in this restaurant. The driver decides how we talk to
+-- it: 'autoxing_local' over the robot's LAN API, 'fake' for development.
+CREATE TABLE robots (
+  id               uuid PRIMARY KEY,
+  restaurant_id    uuid NOT NULL REFERENCES restaurants (id),
+  name             text NOT NULL,
+  driver           text NOT NULL CHECK (driver IN ('fake', 'autoxing_local')),
+  address          text,                        -- LAN address for autoxing_local
+  serial           text,                        -- vendor serial (cloud robotId)
+  trays            int NOT NULL DEFAULT 4 CHECK (trays BETWEEN 1 AND 8),
+  map_id           text,                        -- map the points were synced from
+  kitchen_point_id text,                        -- where the robot is loaded
+  home_point_id    text,                        -- where it waits after a trip
+  is_active        boolean NOT NULL DEFAULT true,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  updated_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (restaurant_id, name)
+);
+
+-- Named points of a robot's map, copied from the robot. The robot's map is
+-- the source of truth; sync replaces this set.
+CREATE TABLE robot_points (
+  robot_id    uuid NOT NULL REFERENCES robots (id),
+  point_id    text NOT NULL,
+  name        text NOT NULL,
+  kind        text NOT NULL,                    -- delivery, charger, dock, rack, other
+  vendor_type int NOT NULL,
+  map_id      text NOT NULL,
+  x           double precision NOT NULL,
+  y           double precision NOT NULL,
+  yaw         double precision NOT NULL,        -- radians
+  synced_at   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (robot_id, point_id)
+);
+
 -- Screens that call the guest API (TZ 10). The key is shown once at
 -- pairing; only its hash is stored.
 CREATE TABLE devices (
@@ -190,6 +225,7 @@ CREATE TABLE devices (
   key_hash      bytea NOT NULL UNIQUE,          -- sha256 of the key
   key_prefix    text NOT NULL,                  -- first characters, to recognise a key in lists
   paired_by     uuid REFERENCES users (id),
+  robot_id      uuid REFERENCES robots (id),    -- the robot this screen is mounted on
   last_seen_at  timestamptz,
   revoked_at    timestamptz,
   created_at    timestamptz NOT NULL DEFAULT now()
@@ -211,3 +247,70 @@ CREATE TABLE audit_log (
 );
 
 CREATE INDEX audit_log_restaurant_idx ON audit_log (restaurant_id, created_at);
+
+-- One robot run: load at the kitchen, visit tables in order, return home.
+CREATE TABLE trips (
+  id              uuid PRIMARY KEY,
+  restaurant_id   uuid NOT NULL REFERENCES restaurants (id),
+  robot_id        uuid NOT NULL REFERENCES robots (id),
+  status          text NOT NULL CHECK (status IN (
+                    'loading', 'delivering', 'returning', 'completed', 'cancelled', 'failed')),
+  version         int NOT NULL DEFAULT 1,
+  current_stop    int,                          -- position of the stop in progress
+  home_move_ref   text,                         -- driver move id of the return leg
+  failure         text,
+  created_by      uuid REFERENCES users (id),
+  loaded_by       uuid REFERENCES users (id),
+  loaded_at       timestamptz,
+  dispatched_at   timestamptz,
+  finished_at     timestamptz,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+
+-- A robot runs one trip at a time.
+CREATE UNIQUE INDEX trips_one_active_per_robot ON trips (robot_id)
+  WHERE status IN ('loading', 'delivering', 'returning');
+
+-- Tables visited by a trip, in order.
+CREATE TABLE trip_stops (
+  id          uuid PRIMARY KEY,
+  trip_id     uuid NOT NULL REFERENCES trips (id),
+  position    int NOT NULL,
+  table_id    uuid NOT NULL REFERENCES dining_tables (id),
+  point_id    text NOT NULL,
+  status      text NOT NULL CHECK (status IN ('pending', 'starting', 'moving', 'arrived', 'done', 'failed')),
+  move_ref    text,                             -- driver move id
+  attempts    int NOT NULL DEFAULT 0,
+  arrived_at  timestamptz,
+  done_at     timestamptz,
+  UNIQUE (trip_id, position),
+  UNIQUE (trip_id, table_id)
+);
+
+-- Which order rides on which tray. One order per tray, one tray per order
+-- (TZ 5.2.3): the constraint lives in the database, not only in code.
+CREATE TABLE trip_slots (
+  trip_id   uuid NOT NULL REFERENCES trips (id),
+  tray      int NOT NULL CHECK (tray >= 1),
+  order_id  uuid NOT NULL REFERENCES orders (id),
+  stop_id   uuid NOT NULL REFERENCES trip_stops (id),
+  PRIMARY KEY (trip_id, tray),
+  UNIQUE (trip_id, order_id)
+);
+
+-- Every handover attempt at a table (TZ 5.3.6): right tray, wrong tray, timeout.
+CREATE TABLE handover_log (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  trip_id       uuid NOT NULL REFERENCES trips (id),
+  stop_id       uuid NOT NULL REFERENCES trip_stops (id),
+  table_id      uuid NOT NULL REFERENCES dining_tables (id),
+  order_id      uuid REFERENCES orders (id),
+  tray          int,
+  result        text NOT NULL CHECK (result IN ('success', 'wrong_tray', 'timeout')),
+  device_id     uuid,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX handover_log_trip_idx ON handover_log (trip_id, id);

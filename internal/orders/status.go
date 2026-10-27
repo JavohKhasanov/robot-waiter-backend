@@ -18,7 +18,9 @@ const (
 )
 
 // transitions is the whole state machine. Anything not listed is refused.
-// ready -> cooking exists so a cook can undo an item marked ready by mistake.
+// ready -> cooking exists so a cook can undo an item marked ready by mistake;
+// loaded -> ready when a trip is cancelled before the robot leaves;
+// delivering -> not_received when the robot cannot reach the table.
 // Cancelling is allowed only before cooking finishes (TZ 6.1); cancelling
 // after loading needs a manager and comes with roles.
 var transitions = map[Status][]Status{
@@ -26,8 +28,8 @@ var transitions = map[Status][]Status{
 	StatusAccepted:    {StatusCooking, StatusCancelled},
 	StatusCooking:     {StatusReady, StatusCancelled},
 	StatusReady:       {StatusCooking, StatusLoaded},
-	StatusLoaded:      {StatusDelivering},
-	StatusDelivering:  {StatusAtTable},
+	StatusLoaded:      {StatusDelivering, StatusReady},
+	StatusDelivering:  {StatusAtTable, StatusNotReceived},
 	StatusAtTable:     {StatusDelivered, StatusNotReceived},
 	StatusDelivered:   {StatusClosed},
 	StatusNotReceived: {StatusClosed},

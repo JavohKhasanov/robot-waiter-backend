@@ -2,8 +2,11 @@
 // named tables. It is repeatable: rows get deterministic ids and are
 // upserted, items removed from the data file are deactivated.
 //
-// With -reset it first deletes every order and domain event of the
+// With -reset it first deletes every order, trip and domain event of the
 // restaurant, for a clean board before a demo.
+//
+// It also registers "Demo robot", a simulated robot that drives to tables
+// T1..T14, so deliveries can be shown without hardware.
 //
 // The photos are stock demo images and must be replaced in a real install;
 // see seed/images/CREDITS.md.
@@ -31,6 +34,8 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/money"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/config"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot/fake"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 )
 
 // idNamespace makes seed ids stable across runs (UUID v5 of "kind:key").
@@ -273,6 +278,10 @@ func resetOrders(ctx context.Context, q *dbq.Queries, restaurantID uuid.UUID) er
 		fn   func(context.Context, uuid.UUID) error
 	}{
 		{"domain events", q.DeleteDomainEvents},
+		{"handover log", q.DeleteHandovers},
+		{"trip slots", q.DeleteTripSlots},
+		{"trip stops", q.DeleteTripStops},
+		{"trips", q.DeleteTrips},
 		{"order status history", q.DeleteOrderStatusHistory},
 		{"order items", q.DeleteOrderItems},
 		{"orders", q.DeleteOrders},
@@ -352,6 +361,10 @@ func load(ctx context.Context, q *dbq.Queries, restaurantID uuid.UUID, d seedFil
 		}
 	}
 
+	if err := loadDemoRobot(ctx, q, restaurantID, d.Tables); err != nil {
+		return err
+	}
+
 	if err := q.DeactivateDishesExcept(ctx, dbq.DeactivateDishesExceptParams{RestaurantID: restaurantID, KeepIds: dishIDs}); err != nil {
 		return fmt.Errorf("deactivate removed dishes: %w", err)
 	}
@@ -360,6 +373,40 @@ func load(ctx context.Context, q *dbq.Queries, restaurantID uuid.UUID, d seedFil
 	}
 	if err := q.DeactivateTablesExcept(ctx, dbq.DeactivateTablesExceptParams{RestaurantID: restaurantID, KeepIds: tableIDs}); err != nil {
 		return fmt.Errorf("deactivate removed tables: %w", err)
+	}
+	return nil
+}
+
+// loadDemoRobot registers the simulated robot with its points; tables get
+// its points only where no real robot's point is set.
+func loadDemoRobot(ctx context.Context, q *dbq.Queries, restaurantID uuid.UUID, tables []seedTable) error {
+	r, err := q.UpsertRobot(ctx, dbq.UpsertRobotParams{
+		ID: seedID("robot", "demo"), RestaurantID: restaurantID, Name: "Demo robot", Driver: robots.DriverFake, Trays: 4,
+	})
+	if err != nil {
+		return fmt.Errorf("upsert demo robot: %w", err)
+	}
+	if err := q.DeleteRobotPoints(ctx, r.ID); err != nil {
+		return fmt.Errorf("clear demo robot points: %w", err)
+	}
+	points := fake.DemoPoints(len(tables))
+	for _, p := range points {
+		if err := q.InsertRobotPoint(ctx, dbq.InsertRobotPointParams{
+			RobotID: r.ID, PointID: p.ID, Name: p.Name, Kind: string(p.Kind), VendorType: int32(p.VendorType), MapID: p.MapID,
+			X: p.Pose.X, Y: p.Pose.Y, Yaw: p.Pose.Yaw,
+		}); err != nil {
+			return fmt.Errorf("save demo point %s: %w", p.Name, err)
+		}
+	}
+	kitchen, home := fake.KitchenPointID, fake.ChargerPointID
+	if err := q.SetRobotRoutePoints(ctx, dbq.SetRobotRoutePointsParams{RestaurantID: restaurantID, ID: r.ID, KitchenPointID: &kitchen, HomePointID: &home}); err != nil {
+		return fmt.Errorf("demo robot route: %w", err)
+	}
+	for i, t := range tables {
+		id := fake.TablePointID(i + 1)
+		if err := q.SetTablePointIfUnset(ctx, dbq.SetTablePointIfUnsetParams{RestaurantID: restaurantID, Number: t.Number, RobotPointID: &id}); err != nil {
+			return fmt.Errorf("demo point for table %d: %w", t.Number, err)
+		}
 	}
 	return nil
 }

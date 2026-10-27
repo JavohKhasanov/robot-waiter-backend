@@ -212,6 +212,18 @@ func (c *Client) MoveTo(ctx context.Context, p robot.Pose, accuracy float64) (in
 	return res.ID, nil
 }
 
+// Dock sends the robot to its charger and docks (move type "charge").
+func (c *Client) Dock(ctx context.Context) (int, error) {
+	var res struct {
+		ID int `json:"id"`
+	}
+	body := map[string]any{"creator": creator, "type": "charge", "charge_retry_count": 3}
+	if err := c.do(ctx, http.MethodPost, "/chassis/moves", body, &res); err != nil {
+		return 0, err
+	}
+	return res.ID, nil
+}
+
 // CancelCurrentMove stops whatever move the robot is executing.
 func (c *Client) CancelCurrentMove(ctx context.Context) error {
 	return c.do(ctx, http.MethodPatch, "/chassis/moves/current", map[string]string{"state": "cancelled"}, nil)

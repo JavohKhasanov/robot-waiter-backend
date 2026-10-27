@@ -66,6 +66,15 @@ func (q *Queries) DeleteDomainEvents(ctx context.Context, restaurantID uuid.UUID
 	return err
 }
 
+const deleteHandovers = `-- name: DeleteHandovers :exec
+DELETE FROM handover_log WHERE restaurant_id = $1
+`
+
+func (q *Queries) DeleteHandovers(ctx context.Context, restaurantID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteHandovers, restaurantID)
+	return err
+}
+
 const deleteOrderCounters = `-- name: DeleteOrderCounters :exec
 DELETE FROM order_number_counters WHERE restaurant_id = $1
 `
@@ -101,6 +110,52 @@ DELETE FROM orders WHERE restaurant_id = $1
 
 func (q *Queries) DeleteOrders(ctx context.Context, restaurantID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteOrders, restaurantID)
+	return err
+}
+
+const deleteTripSlots = `-- name: DeleteTripSlots :exec
+DELETE FROM trip_slots s USING trips t
+WHERE s.trip_id = t.id AND t.restaurant_id = $1
+`
+
+func (q *Queries) DeleteTripSlots(ctx context.Context, restaurantID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTripSlots, restaurantID)
+	return err
+}
+
+const deleteTripStops = `-- name: DeleteTripStops :exec
+DELETE FROM trip_stops s USING trips t
+WHERE s.trip_id = t.id AND t.restaurant_id = $1
+`
+
+func (q *Queries) DeleteTripStops(ctx context.Context, restaurantID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTripStops, restaurantID)
+	return err
+}
+
+const deleteTrips = `-- name: DeleteTrips :exec
+DELETE FROM trips WHERE restaurant_id = $1
+`
+
+func (q *Queries) DeleteTrips(ctx context.Context, restaurantID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTrips, restaurantID)
+	return err
+}
+
+const setTablePointIfUnset = `-- name: SetTablePointIfUnset :exec
+UPDATE dining_tables SET robot_point_id = $3, updated_at = now()
+WHERE restaurant_id = $1 AND number = $2 AND robot_point_id IS NULL
+`
+
+type SetTablePointIfUnsetParams struct {
+	RestaurantID uuid.UUID
+	Number       int32
+	RobotPointID *string
+}
+
+// The demo robot's points never replace a mapping made for a real robot.
+func (q *Queries) SetTablePointIfUnset(ctx context.Context, arg SetTablePointIfUnsetParams) error {
+	_, err := q.db.Exec(ctx, setTablePointIfUnset, arg.RestaurantID, arg.Number, arg.RobotPointID)
 	return err
 }
 

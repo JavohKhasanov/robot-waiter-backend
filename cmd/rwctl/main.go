@@ -11,6 +11,11 @@
 //	rwctl robot points           points on the robot's current map
 //	rwctl robot goto -point A    move to a point (needs -yes)
 //	rwctl robot stop             cancel the current move
+//
+//	rwctl robot add -name Mars -addr 192.168.100.192   register for deliveries
+//	rwctl robot route -name Mars -kitchen A -home S    where it loads and waits
+//	rwctl robot table -name Mars -table 3 -point B     which point is table 3
+//	rwctl robot sync -name Mars | list
 package main
 
 import (
@@ -39,7 +44,11 @@ const usage = `usage:
   rwctl user passwd -login LOGIN
   rwctl user disable -login LOGIN
   rwctl user enable -login LOGIN
-  rwctl robot probe | points | goto -point NAME [-yes] | stop`
+  rwctl robot probe | points | goto -point NAME [-yes] | stop
+  rwctl robot add -name NAME [-addr ADDR] [-trays N] [-driver autoxing_local|fake]
+  rwctl robot route -name NAME -kitchen POINT -home POINT
+  rwctl robot table -name NAME -table N [-point POINT]
+  rwctl robot sync -name NAME | list`
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -56,6 +65,9 @@ func run(args []string) error {
 	case "user":
 		return runUser(args[1], args[2:])
 	case "robot":
+		if fleetCommands[args[1]] {
+			return runFleet(args[1], args[2:])
+		}
 		return runRobot(args[1], args[2:])
 	default:
 		return errors.New(usage)

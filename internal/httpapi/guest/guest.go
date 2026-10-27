@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
@@ -15,7 +16,9 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 type Handler struct {
@@ -23,6 +26,9 @@ type Handler struct {
 	Menu        *menu.Service
 	Tables      *tables.Service
 	Orders      *orders.Service
+	Devices     *devices.Service
+	Robots      *robots.Service
+	Trips       *trips.Service
 	Clock       clock.Clock
 }
 
@@ -31,6 +37,7 @@ func (h *Handler) Register(g *echo.Group) {
 	g.GET("/tables", h.listTables)
 	g.POST("/orders", h.createOrder)
 	g.GET("/orders/:id", h.getOrder)
+	h.registerRobot(g)
 }
 
 type restaurantDTO struct {

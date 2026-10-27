@@ -26,7 +26,9 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 func main() {
@@ -67,12 +69,14 @@ func run() error {
 	// 5 failed sign-ins per login and IP within 15 minutes (TZ 10).
 	authSvc := auth.NewService(store, tokens, clk, cfg.RefreshTTL, auth.NewLimiter(5, 15*time.Minute))
 	devicesSvc := devices.NewService(store, authSvc, clk)
+	robotsSvc := robots.NewService(store, clk)
+	tripsSvc := trips.NewService(store, ordersSvc, robotsSvc, restaurants, clk)
 
-	// Committed domain events -> realtime push. The relay and the HTTP
-	// server live and stop together.
+	// Committed domain events -> realtime push. The relay, the robot
+	// workers and the HTTP server live and stop together.
 	g, gctx := errgroup.WithContext(ctx)
 	hub := realtime.NewHub(log)
-	projector := realtime.NewProjector(hub, ordersSvc, log)
+	projector := realtime.NewProjector(hub, ordersSvc, tripsSvc, robotsSvc, log)
 	relay := events.NewRelay(pool.Config().ConnConfig, log)
 	relay.Subscribe(projector.Handle)
 	relay.OnReconnect(projector.Resync)
@@ -103,16 +107,23 @@ func run() error {
 			Menu:        menuSvc,
 			Tables:      tablesSvc,
 			Orders:      ordersSvc,
+			Devices:     devicesSvc,
+			Robots:      robotsSvc,
+			Trips:       tripsSvc,
 			Clock:       clk,
 		},
 		Kitchen: &kitchen.Handler{
 			Restaurants: restaurants,
 			Orders:      ordersSvc,
+			Robots:      robotsSvc,
+			Trips:       tripsSvc,
 			Clock:       clk,
 		},
 	})
 
 	g.Go(func() error { return relay.Run(gctx) })
+	g.Go(func() error { return robotsSvc.Monitor(gctx, log) })
+	g.Go(func() error { return trips.NewRunner(tripsSvc, log).Run(gctx) })
 	g.Go(func() error { return httpx.Serve(gctx, log, cfg.HTTPAddr, e, cfg.ShutdownTimeout) })
 	return g.Wait()
 }

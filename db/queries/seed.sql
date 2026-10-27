@@ -76,3 +76,22 @@ DELETE FROM orders WHERE restaurant_id = $1;
 
 -- name: DeleteOrderCounters :exec
 DELETE FROM order_number_counters WHERE restaurant_id = $1;
+
+-- name: DeleteHandovers :exec
+DELETE FROM handover_log WHERE restaurant_id = $1;
+
+-- name: DeleteTripSlots :exec
+DELETE FROM trip_slots s USING trips t
+WHERE s.trip_id = t.id AND t.restaurant_id = $1;
+
+-- name: DeleteTripStops :exec
+DELETE FROM trip_stops s USING trips t
+WHERE s.trip_id = t.id AND t.restaurant_id = $1;
+
+-- name: DeleteTrips :exec
+DELETE FROM trips WHERE restaurant_id = $1;
+
+-- name: SetTablePointIfUnset :exec
+-- The demo robot's points never replace a mapping made for a real robot.
+UPDATE dining_tables SET robot_point_id = $3, updated_at = now()
+WHERE restaurant_id = $1 AND number = $2 AND robot_point_id IS NULL;

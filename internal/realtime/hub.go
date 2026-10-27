@@ -16,6 +16,7 @@ import (
 const (
 	ChannelKitchen = "kitchen"
 	guestPrefix    = "guest:"
+	robotPrefix    = "robot:"
 
 	// MessageResync asks clients to reload everything over REST.
 	MessageResync = "resync"
@@ -30,6 +31,19 @@ func GuestChannel(orderID uuid.UUID) string { return guestPrefix + orderID.Strin
 // IsGuestChannel reports whether ch is a guest:<order-id> channel.
 func IsGuestChannel(ch string) bool { return strings.HasPrefix(ch, guestPrefix) }
 
+// RobotChannel carries one robot's trips to the screen mounted on it.
+func RobotChannel(robotID uuid.UUID) string { return robotPrefix + robotID.String() }
+
+// RobotChannelID returns the robot of a robot:<id> channel.
+func RobotChannelID(ch string) (uuid.UUID, bool) {
+	rest, ok := strings.CutPrefix(ch, robotPrefix)
+	if !ok {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(rest)
+	return id, err == nil
+}
+
 // validChannel accepts the channels a client may subscribe to; who may
 // subscribe is the Authorizer's decision.
 func validChannel(ch string) bool {
@@ -40,7 +54,8 @@ func validChannel(ch string) bool {
 		_, err := uuid.Parse(rest)
 		return err == nil
 	}
-	return false
+	_, ok := RobotChannelID(ch)
+	return ok
 }
 
 type Message struct {
@@ -49,6 +64,9 @@ type Message struct {
 	EventID int64     `json:"event_id,omitempty"`
 	Time    time.Time `json:"ts"`
 	Data    any       `json:"data,omitempty"`
+	// Detail is the event's own payload where the client needs more than
+	// the new state, e.g. which tray a guest touched by mistake.
+	Detail json.RawMessage `json:"detail,omitempty"`
 }
 
 type client struct {

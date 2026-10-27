@@ -3,7 +3,7 @@ INSERT INTO devices (id, restaurant_id, name, kind, key_hash, key_prefix, paired
 VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: GetActiveDeviceByKeyHash :one
-SELECT id, restaurant_id, name, kind, last_seen_at
+SELECT id, restaurant_id, name, kind, robot_id, last_seen_at
 FROM devices
 WHERE key_hash = $1 AND revoked_at IS NULL;
 

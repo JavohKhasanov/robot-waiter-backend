@@ -56,6 +56,9 @@ type Settings struct {
 	KitchenWarnMinutes int    `json:"kitchen_warn_minutes"`
 	KitchenLateMinutes int    `json:"kitchen_late_minutes"`
 	GuestIdleSeconds   int    `json:"guest_idle_seconds"`
+	// HandoverTimeoutSeconds is how long a robot waits at a table for the
+	// guest to take the order before marking it not received.
+	HandoverTimeoutSeconds int `json:"handover_timeout_seconds"`
 }
 
 func DefaultSettings() Settings {
@@ -64,6 +67,8 @@ func DefaultSettings() Settings {
 		KitchenWarnMinutes: 10,
 		KitchenLateMinutes: 20,
 		GuestIdleSeconds:   120,
+		// One table's wait; the guest may be away or busy.
+		HandoverTimeoutSeconds: 120,
 	}
 }
 
