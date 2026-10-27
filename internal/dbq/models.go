@@ -94,6 +94,18 @@ type DomainEvent struct {
 	OccurredAt       time.Time
 }
 
+type ErrorLog struct {
+	ID           int64
+	RestaurantID uuid.UUID
+	Source       string
+	Code         string
+	Message      string
+	RobotID      *uuid.UUID
+	TripID       *uuid.UUID
+	OrderID      *uuid.UUID
+	CreatedAt    time.Time
+}
+
 type HandoverLog struct {
 	ID           int64
 	RestaurantID uuid.UUID

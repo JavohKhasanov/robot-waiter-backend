@@ -3,6 +3,7 @@ package trips_test
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot/autoxing/sim"
@@ -90,6 +92,11 @@ func TestRobotFaultHoldsTrip(t *testing.T) {
 	ps := f.problems(tr.ID)
 	if len(ps) != 1 || ps[0]["fault"] != "emergency_stop" || ps[0]["retrying"] != true {
 		t.Fatalf("the kitchen should be told once: %v", ps)
+	}
+	errs, err := journal.NewService(f.store).Errors(f.ctx, f.RestaurantID, 0)
+	if err != nil || len(errs) != 1 || errs[0].Code != events.TripProblem || errs[0].TripID == nil || *errs[0].TripID != tr.ID ||
+		!strings.Contains(errs[0].Message, "emergency_stop") {
+		t.Fatalf("the error journal should hold the problem: %+v, %v", errs, err)
 	}
 
 	d.SetFaults()

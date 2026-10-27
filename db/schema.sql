@@ -314,3 +314,19 @@ CREATE TABLE handover_log (
 );
 
 CREATE INDEX handover_log_trip_idx ON handover_log (trip_id, id);
+
+-- What went wrong, for the admin's error journal (TZ 5.3.6): robots lost or
+-- faulted, trip problems, server errors. Append-only.
+CREATE TABLE error_log (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  source        text NOT NULL CHECK (source IN ('robot', 'trip', 'server')),
+  code          text NOT NULL,                  -- robot_offline, trip.problem, http_500, ...
+  message       text NOT NULL,
+  robot_id      uuid,
+  trip_id       uuid,
+  order_id      uuid,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX error_log_restaurant_idx ON error_log (restaurant_id, id);

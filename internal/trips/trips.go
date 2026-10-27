@@ -20,6 +20,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
@@ -646,7 +647,31 @@ func (s *Service) write(ctx context.Context, q *dbq.Queries, row dbq.Trip, u dbq
 	if typ == "" {
 		return nil
 	}
+	if typ == events.TripProblem || typ == events.TripFailed {
+		// Trouble also goes to the admin's error journal (TZ 5.3.6).
+		if err := journal.Record(ctx, q, row.RestaurantID, journal.Error{
+			Source: journal.SourceTrip, Code: typ, Message: problemText(payload), RobotID: &row.RobotID, TripID: &row.ID,
+		}); err != nil {
+			return err
+		}
+	}
 	return s.record(ctx, q, row.RestaurantID, row.ID, row.Version+1, typ, payload, systemActor)
+}
+
+// problemText is a one-line account of a trip problem for the journal.
+func problemText(p map[string]any) string {
+	reason, _ := p["reason"].(string)
+	switch {
+	case p["table"] != nil:
+		msg := fmt.Sprintf("table %v: %s", p["table"], reason)
+		if p["retrying"] == true {
+			msg += " (retrying)"
+		}
+		return msg
+	case p["home"] == true:
+		return "on the way home: " + reason
+	}
+	return reason
 }
 
 func (s *Service) record(ctx context.Context, q *dbq.Queries, restaurantID, tripID uuid.UUID, version int32, typ string, payload map[string]any, actor events.Actor) error {

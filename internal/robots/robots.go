@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
@@ -34,6 +35,7 @@ const (
 
 type Robot struct {
 	ID             uuid.UUID
+	RestaurantID   uuid.UUID
 	Name           string
 	Driver         string
 	Address        string
@@ -150,8 +152,16 @@ func (s *Service) Monitor(ctx context.Context, log *slog.Logger) error {
 				r := fromRow(row)
 				before := s.LastStatus(r)
 				st := s.refresh(ctx, r)
-				if st.Online != before.Online && ctx.Err() == nil {
+				if ctx.Err() != nil {
+					return
+				}
+				if st.Online != before.Online {
 					log.Info("robots: connectivity changed", "robot", r.Name, "online", st.Online, "detail", st.Detail)
+				}
+				if e, ok := statusChange(r, before, st); ok {
+					if err := journal.Record(ctx, s.store.Q(), r.RestaurantID, e); err != nil {
+						log.Error("robots: journal", "robot", r.Name, "err", err)
+					}
 				}
 			})
 		}
@@ -162,6 +172,32 @@ func (s *Service) Monitor(ctx context.Context, log *slog.Logger) error {
 		case <-t.C:
 		}
 	}
+}
+
+// statusChange is the journal entry for a robot that just went offline or
+// started reporting a fault. A robot found offline on the first check after
+// a start counts as gone offline.
+func statusChange(r Robot, before, now robot.Status) (journal.Error, bool) {
+	firstCheck := before.CheckedAt.IsZero()
+	switch {
+	case !now.Online && (before.Online || firstCheck):
+		return journal.Error{Source: journal.SourceRobot, Code: "robot_offline", Message: r.Name + ": " + now.Detail, RobotID: &r.ID}, true
+	case now.Online && len(now.Faults) > 0 && faultKey(now.Faults) != faultKey(before.Faults):
+		msgs := make([]string, 0, len(now.Faults))
+		for _, f := range now.Faults {
+			msgs = append(msgs, f.String())
+		}
+		return journal.Error{Source: journal.SourceRobot, Code: "robot_fault", Message: r.Name + ": " + strings.Join(msgs, "; "), RobotID: &r.ID}, true
+	}
+	return journal.Error{}, false
+}
+
+func faultKey(fs []robot.Fault) string {
+	codes := make([]string, 0, len(fs))
+	for _, f := range fs {
+		codes = append(codes, string(f.Code))
+	}
+	return strings.Join(codes, ",")
 }
 
 func (s *Service) refresh(ctx context.Context, r Robot) robot.Status {
@@ -273,7 +309,7 @@ func (s *Service) CheckCanMove(ctx context.Context, r Robot) error {
 
 func fromRow(r dbq.Robot) Robot {
 	return Robot{
-		ID: r.ID, Name: r.Name, Driver: r.Driver, Address: deref(r.Address), Serial: deref(r.Serial), Trays: int(r.Trays),
+		ID: r.ID, RestaurantID: r.RestaurantID, Name: r.Name, Driver: r.Driver, Address: deref(r.Address), Serial: deref(r.Serial), Trays: int(r.Trays),
 		MapID: deref(r.MapID), KitchenPointID: deref(r.KitchenPointID), HomePointID: deref(r.HomePointID),
 		Active: r.IsActive,
 	}

@@ -29,7 +29,7 @@ type ErrorDetail struct {
 // ErrorHandler maps domain and framework errors to the JSON envelope.
 // Unknown errors become 500 and are logged with their full chain; the
 // client never sees internal details.
-func ErrorHandler(log *slog.Logger) echo.HTTPErrorHandler {
+func ErrorHandler(log *slog.Logger, onServerError func(*http.Request, error)) echo.HTTPErrorHandler {
 	return func(c *echo.Context, err error) {
 		// The request logger handles the error first (HandleError) and Echo
 		// calls us again afterwards; the error is already in the request log.
@@ -44,6 +44,9 @@ func ErrorHandler(log *slog.Logger) echo.HTTPErrorHandler {
 		if status >= 500 {
 			log.Error("request failed", "err", err, "path", c.Request().URL.Path,
 				"request_id", c.Response().Header().Get(echo.HeaderXRequestID))
+			if onServerError != nil {
+				onServerError(c.Request(), err)
+			}
 		}
 
 		var werr error

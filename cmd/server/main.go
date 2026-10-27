@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -19,6 +20,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
@@ -89,6 +91,20 @@ func run() error {
 		RequestTimeout:    cfg.RequestTimeout,
 		NoTimeoutPrefixes: []string{"/api/v1/ws"},
 		TrustProxy:        cfg.TrustProxy,
+		// Server errors also go to the admin's error journal.
+		OnServerError: func(r *http.Request, err error) {
+			jctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 3*time.Second)
+			defer cancel()
+			rest, rerr := restaurants.Current(jctx)
+			if rerr == nil {
+				rerr = journal.Record(jctx, store.Q(), rest.ID, journal.Error{
+					Source: journal.SourceServer, Code: "http_500", Message: r.Method + " " + r.URL.Path + ": " + err.Error(),
+				})
+			}
+			if rerr != nil {
+				log.Error("journal server error", "err", rerr)
+			}
+		},
 	})
 	httpapi.Register(e, httpapi.Deps{
 		DB:         store,
@@ -132,6 +148,7 @@ func run() error {
 			Orders:      ordersSvc,
 			Trips:       tripsSvc,
 			Reports:     reports.NewService(store),
+			Journal:     journal.NewService(store),
 			Clock:       clk,
 			MediaDir:    cfg.MediaDir,
 		},

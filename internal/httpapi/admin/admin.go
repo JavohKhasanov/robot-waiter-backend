@@ -13,6 +13,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
@@ -35,6 +36,7 @@ type Handler struct {
 	Orders      *orders.Service
 	Trips       *trips.Service
 	Reports     *reports.Service
+	Journal     *journal.Service
 	Clock       clock.Clock
 	MediaDir    string
 }
@@ -70,6 +72,9 @@ func (h *Handler) Register(g *echo.Group) {
 	g.GET("/orders", h.listOrders)
 	g.GET("/orders/:id", h.getOrder)
 	g.GET("/reports", h.getReport)
+	g.GET("/logs/errors", h.listErrors)
+	g.GET("/logs/handovers", h.listHandovers)
+	g.GET("/logs/audit", h.listActions, adminOnly)
 
 	g.GET("/devices", h.listDevices)
 	g.DELETE("/devices/:id", h.revokeDevice)

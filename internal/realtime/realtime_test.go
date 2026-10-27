@@ -128,7 +128,7 @@ func TestHubRoutesByChannel(t *testing.T) {
 	t.Cleanup(cancel)
 	hub := realtime.NewHub(log)
 	e := echo.New()
-	e.HTTPErrorHandler = httpx.ErrorHandler(log)
+	e.HTTPErrorHandler = httpx.ErrorHandler(log, nil)
 	e.GET("/ws", hub.Handler(ctx, realtime.HandlerOptions{Authorize: allowAll}))
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)

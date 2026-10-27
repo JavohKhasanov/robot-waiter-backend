@@ -25,12 +25,15 @@ type Options struct {
 	// TrustProxy takes the client IP from X-Forwarded-For sent by a proxy
 	// on a private network; otherwise the TCP peer address is used.
 	TrustProxy bool
+	// OnServerError, when set, also hears about every 500 answer, e.g. to
+	// put it in the admin's error journal. It must not block for long.
+	OnServerError func(r *http.Request, err error)
 }
 
 func New(log *slog.Logger, opts Options) *echo.Echo {
 	e := echo.NewWithConfig(echo.Config{
 		Logger:           log,
-		HTTPErrorHandler: ErrorHandler(log),
+		HTTPErrorHandler: ErrorHandler(log, opts.OnServerError),
 	})
 	e.IPExtractor = echo.ExtractIPDirect()
 	if opts.TrustProxy {

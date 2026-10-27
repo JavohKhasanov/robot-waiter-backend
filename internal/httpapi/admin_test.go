@@ -240,3 +240,28 @@ func TestAdminOrdersAndReport(t *testing.T) {
 		t.Errorf("a year-long report: %d, want 400", st)
 	}
 }
+
+func TestAdminJournals(t *testing.T) {
+	a := newAPI(t)
+	adm, manager := a.login("admin"), a.login("menejer")
+	if st, _ := a.do("PATCH", "/api/v1/admin/dishes/"+a.fx.Tea.String()+"/availability", map[string]bool{"available": false}, manager); st != 200 {
+		t.Fatal(st)
+	}
+	st, page := a.do("GET", "/api/v1/admin/logs/audit", nil, adm)
+	if st != 200 {
+		t.Fatalf("audit: %d %v", st, page)
+	}
+	entries := page["entries"].([]any)
+	first := entries[0].(map[string]any)
+	if first["action"] != "menu.dish_availability" || first["actor"] == "" || first["new"] == nil {
+		t.Errorf("newest audit entry should be the manager's switch: %v", first)
+	}
+	if st, _ := a.do("GET", "/api/v1/admin/logs/audit", nil, manager); st != 403 {
+		t.Errorf("manager reads the audit log: %d", st)
+	}
+	for _, path := range []string{"/api/v1/admin/logs/errors", "/api/v1/admin/logs/handovers"} {
+		if st, body := a.do("GET", path, nil, manager); st != 200 || body["entries"] == nil {
+			t.Errorf("manager %s: %d %v", path, st, body)
+		}
+	}
+}

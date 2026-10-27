@@ -23,6 +23,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
@@ -81,7 +82,7 @@ func newAPI(t *testing.T) *api {
 		Admin: &admin.Handler{
 			Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Staff: staff.NewService(store),
 			Robots: robots.NewService(store, clk), Devices: devSvc, MediaDir: mediaDir,
-			Orders: ordersSvc, Reports: reports.NewService(store), Clock: clk,
+			Orders: ordersSvc, Reports: reports.NewService(store), Journal: journal.NewService(store), Clock: clk,
 			Trips: trips.NewService(store, ordersSvc, robots.NewService(store, clk), restaurants, clk),
 		},
 		WS: realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
