@@ -44,11 +44,12 @@ type Input struct {
 
 // Point is a robot map point a table can stand at.
 type Point struct {
-	RobotID   uuid.UUID
-	RobotName string
-	ID        string
-	Name      string
-	Kind      string
+	RobotID     uuid.UUID
+	RobotName   string
+	RobotActive bool // false: the robot is out of the fleet
+	ID          string
+	Name        string
+	Kind        string
 }
 
 func (s *Service) ListAll(ctx context.Context, restaurantID uuid.UUID) ([]AdminTable, error) {
@@ -63,8 +64,8 @@ func (s *Service) ListAll(ctx context.Context, restaurantID uuid.UUID) ([]AdminT
 	return out, nil
 }
 
-// Points lists the points of every active robot's map, read from the robot
-// when it was last synced.
+// Points lists the points of every robot's map, as read when it was last
+// synced.
 func (s *Service) Points(ctx context.Context, restaurantID uuid.UUID) ([]Point, error) {
 	rows, err := s.store.Q().ListRestaurantPoints(ctx, restaurantID)
 	if err != nil {
@@ -72,7 +73,7 @@ func (s *Service) Points(ctx context.Context, restaurantID uuid.UUID) ([]Point, 
 	}
 	out := make([]Point, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Point{RobotID: r.RobotID, RobotName: r.RobotName, ID: r.PointID, Name: r.Name, Kind: r.Kind})
+		out = append(out, Point{RobotID: r.RobotID, RobotName: r.RobotName, RobotActive: r.RobotActive, ID: r.PointID, Name: r.Name, Kind: r.Kind})
 	}
 	return out, nil
 }

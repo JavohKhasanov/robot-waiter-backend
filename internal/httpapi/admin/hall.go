@@ -39,11 +39,12 @@ type tableDTO struct {
 }
 
 type pointDTO struct {
-	RobotID   uuid.UUID `json:"robot_id"`
-	RobotName string    `json:"robot_name"`
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Kind      string    `json:"kind"`
+	RobotID     uuid.UUID `json:"robot_id"`
+	RobotName   string    `json:"robot_name"`
+	RobotActive bool      `json:"robot_active"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Kind        string    `json:"kind"`
 }
 
 func (h *Handler) listTables(c *echo.Context) error {
@@ -65,7 +66,7 @@ func (h *Handler) listTables(c *echo.Context) error {
 		resp.Tables = append(resp.Tables, toTable(t))
 	}
 	for _, p := range points {
-		resp.Points = append(resp.Points, pointDTO{RobotID: p.RobotID, RobotName: p.RobotName, ID: p.ID, Name: p.Name, Kind: p.Kind})
+		resp.Points = append(resp.Points, pointDTO{RobotID: p.RobotID, RobotName: p.RobotName, RobotActive: p.RobotActive, ID: p.ID, Name: p.Name, Kind: p.Kind})
 	}
 	return c.JSON(http.StatusOK, resp)
 }

@@ -34,8 +34,9 @@ SELECT EXISTS (
 );
 
 -- name: ListRestaurantPoints :many
--- Points tables can be put on: every point of every active robot.
-SELECT r.id AS robot_id, r.name AS robot_name, p.point_id, p.name, p.kind
+-- Every synced point of every robot; tables go on points of robots in
+-- service, and the rest still name the points tables already have.
+SELECT r.id AS robot_id, r.name AS robot_name, r.is_active AS robot_active, p.point_id, p.name, p.kind
 FROM robot_points p JOIN robots r ON r.id = p.robot_id
-WHERE r.restaurant_id = $1 AND r.is_active
-ORDER BY r.name, p.name;
+WHERE r.restaurant_id = $1
+ORDER BY r.is_active DESC, r.name, p.name;

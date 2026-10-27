@@ -177,21 +177,23 @@ func (q *Queries) ListAllTables(ctx context.Context, restaurantID uuid.UUID) ([]
 }
 
 const listRestaurantPoints = `-- name: ListRestaurantPoints :many
-SELECT r.id AS robot_id, r.name AS robot_name, p.point_id, p.name, p.kind
+SELECT r.id AS robot_id, r.name AS robot_name, r.is_active AS robot_active, p.point_id, p.name, p.kind
 FROM robot_points p JOIN robots r ON r.id = p.robot_id
-WHERE r.restaurant_id = $1 AND r.is_active
-ORDER BY r.name, p.name
+WHERE r.restaurant_id = $1
+ORDER BY r.is_active DESC, r.name, p.name
 `
 
 type ListRestaurantPointsRow struct {
-	RobotID   uuid.UUID
-	RobotName string
-	PointID   string
-	Name      string
-	Kind      string
+	RobotID     uuid.UUID
+	RobotName   string
+	RobotActive bool
+	PointID     string
+	Name        string
+	Kind        string
 }
 
-// Points tables can be put on: every point of every active robot.
+// Every synced point of every robot; tables go on points of robots in
+// service, and the rest still name the points tables already have.
 func (q *Queries) ListRestaurantPoints(ctx context.Context, restaurantID uuid.UUID) ([]ListRestaurantPointsRow, error) {
 	rows, err := q.db.Query(ctx, listRestaurantPoints, restaurantID)
 	if err != nil {
@@ -204,6 +206,7 @@ func (q *Queries) ListRestaurantPoints(ctx context.Context, restaurantID uuid.UU
 		if err := rows.Scan(
 			&i.RobotID,
 			&i.RobotName,
+			&i.RobotActive,
 			&i.PointID,
 			&i.Name,
 			&i.Kind,
