@@ -30,10 +30,12 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/dbtest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 const password = "correct horse"
@@ -79,6 +81,8 @@ func newAPI(t *testing.T) *api {
 		Admin: &admin.Handler{
 			Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Staff: staff.NewService(store),
 			Robots: robots.NewService(store, clk), Devices: devSvc, MediaDir: mediaDir,
+			Orders: ordersSvc, Reports: reports.NewService(store), Clock: clk,
+			Trips: trips.NewService(store, ordersSvc, robots.NewService(store, clk), restaurants, clk),
 		},
 		WS: realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
 	})

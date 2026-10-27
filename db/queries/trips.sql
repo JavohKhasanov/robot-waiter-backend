@@ -85,3 +85,22 @@ FROM orders o
 JOIN dining_tables t ON t.id = o.table_id
 WHERE o.restaurant_id = $1 AND o.id = $2
 FOR UPDATE OF o;
+
+-- name: ListOrderDeliveries :many
+-- Every trip an order rode on: robot, tray and how its table stop went.
+SELECT t.id AS trip_id, t.status AS trip_status, t.failure, t.dispatched_at, t.finished_at,
+       r.name AS robot_name, s.tray, st.status AS stop_status, st.attempts, st.arrived_at, st.done_at
+FROM trip_slots s
+JOIN trips t ON t.id = s.trip_id
+JOIN robots r ON r.id = t.robot_id
+JOIN trip_stops st ON st.id = s.stop_id
+WHERE t.restaurant_id = $1 AND s.order_id = $2
+ORDER BY t.created_at;
+
+-- name: ListOrderHandovers :many
+-- Handover attempts for an order, and the table timeouts of its stops.
+SELECT h.* FROM handover_log h
+WHERE h.restaurant_id = sqlc.arg(restaurant_id)
+  AND (h.order_id = sqlc.arg(order_id)
+       OR h.stop_id IN (SELECT s.stop_id FROM trip_slots s WHERE s.order_id = sqlc.arg(order_id)))
+ORDER BY h.id;

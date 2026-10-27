@@ -26,6 +26,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/db"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/httpx"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
@@ -128,6 +129,10 @@ func run() error {
 			Staff:       staff.NewService(store),
 			Robots:      robotsSvc,
 			Devices:     devicesSvc,
+			Orders:      ordersSvc,
+			Trips:       tripsSvc,
+			Reports:     reports.NewService(store),
+			Clock:       clk,
 			MediaDir:    cfg.MediaDir,
 		},
 	})

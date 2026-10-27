@@ -185,3 +185,58 @@ func TestAdminSettings(t *testing.T) {
 		t.Errorf("board sees the sound setting: %d %v", st, body["sound"])
 	}
 }
+
+func TestAdminOrdersAndReport(t *testing.T) {
+	a := newAPI(t)
+	st, body := a.do("POST", "/api/v1/devices/pair", map[string]string{"login": "menejer", "password": password, "name": "Robot 1"}, nil)
+	if st != 201 {
+		t.Fatalf("pair: %d %v", st, body)
+	}
+	screen := map[string]string{"X-Device-Key": body["key"].(string), "Idempotency-Key": "admin-report-0001"}
+	st, order := a.do("POST", "/api/v1/guest/orders", map[string]any{
+		"table_id": a.fx.Table, "locale": "uz", "items": []map[string]any{{"dish_id": a.fx.Plov, "quantity": 2}},
+	}, screen)
+	if st != 201 {
+		t.Fatalf("order: %d %v", st, order)
+	}
+	id := order["id"].(string)
+	cook := a.login("oshpaz")
+	for _, step := range []string{"start", "ready"} {
+		if st, body := a.do("POST", "/api/v1/kitchen/orders/"+id+"/"+step, nil, cook); st != 200 {
+			t.Fatalf("%s: %d %v", step, st, body)
+		}
+	}
+
+	manager := a.login("menejer")
+	st, day := a.do("GET", "/api/v1/admin/orders", nil, manager)
+	if st != 200 || len(day["orders"].([]any)) != 1 || day["date"] != day["today"] {
+		t.Fatalf("today's orders: %d %v", st, day)
+	}
+	st, one := a.do("GET", "/api/v1/admin/orders/"+id, nil, manager)
+	if st != 200 {
+		t.Fatalf("order detail: %d %v", st, one)
+	}
+	hist := one["history"].([]any)
+	last := hist[len(hist)-1].(map[string]any)
+	if last["to"] != "ready" || last["actor_type"] != "staff" || last["actor_name"] == "" {
+		t.Errorf("history should name the cook: %v", hist)
+	}
+	if first := hist[0].(map[string]any); first["actor_type"] != "guest" || first["actor_name"] != "Robot 1" {
+		t.Errorf("history should name the screen: %v", first)
+	}
+
+	st, rep := a.do("GET", "/api/v1/admin/reports", nil, manager)
+	if st != 200 {
+		t.Fatalf("report: %d %v", st, rep)
+	}
+	total := rep["total"].(map[string]any)
+	if total["orders"] != float64(1) || total["revenue"] != order["total"] || total["avg_cook_seconds"] == nil || total["avg_delivery_seconds"] != nil {
+		t.Errorf("report total: %v", total)
+	}
+	if dishes := rep["dishes"].([]any); len(dishes) != 1 || dishes[0].(map[string]any)["quantity"] != float64(2) {
+		t.Errorf("top dishes: %v", dishes)
+	}
+	if st, _ := a.do("GET", "/api/v1/admin/reports?from=2026-01-01&to=2026-12-31", nil, manager); st != 400 {
+		t.Errorf("a year-long report: %d, want 400", st)
+	}
+}

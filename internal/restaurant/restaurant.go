@@ -40,6 +40,12 @@ func (r Restaurant) BusinessDate(t time.Time) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
+// DayStart is the moment business day d (a date) begins, in the
+// restaurant's time zone.
+func (r Restaurant) DayStart(d time.Time) time.Time {
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, r.Location).Add(r.dayStart)
+}
+
 // Locale returns l if the restaurant offers it, otherwise the default.
 func (r Restaurant) Locale(l string) string {
 	for _, have := range r.Locales {

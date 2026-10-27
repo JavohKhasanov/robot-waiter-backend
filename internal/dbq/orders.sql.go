@@ -259,6 +259,57 @@ func (q *Queries) ListItemsForOrders(ctx context.Context, orderIds []uuid.UUID) 
 	return items, nil
 }
 
+const listOrderHistoryWithActors = `-- name: ListOrderHistoryWithActors :many
+SELECT h.id, h.from_status, h.to_status, h.actor_type, h.actor_id, h.reason, h.created_at,
+       COALESCE(u.name, d.name, '')::text AS actor_name
+FROM order_status_history h
+LEFT JOIN users u ON h.actor_type = 'staff' AND u.id = h.actor_id
+LEFT JOIN devices d ON h.actor_type = 'guest' AND d.id = h.actor_id
+WHERE h.order_id = $1
+ORDER BY h.id
+`
+
+type ListOrderHistoryWithActorsRow struct {
+	ID         int64
+	FromStatus *string
+	ToStatus   string
+	ActorType  string
+	ActorID    *uuid.UUID
+	Reason     *string
+	CreatedAt  time.Time
+	ActorName  string
+}
+
+// Status history with the name of whoever made each change.
+func (q *Queries) ListOrderHistoryWithActors(ctx context.Context, orderID uuid.UUID) ([]ListOrderHistoryWithActorsRow, error) {
+	rows, err := q.db.Query(ctx, listOrderHistoryWithActors, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderHistoryWithActorsRow{}
+	for rows.Next() {
+		var i ListOrderHistoryWithActorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.FromStatus,
+			&i.ToStatus,
+			&i.ActorType,
+			&i.ActorID,
+			&i.Reason,
+			&i.CreatedAt,
+			&i.ActorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrderItems = `-- name: ListOrderItems :many
 SELECT id, order_id, dish_id, position, name_snapshot, unit_price, quantity, note, ready_at FROM order_items WHERE order_id = $1 ORDER BY position
 `
@@ -354,6 +405,69 @@ func (q *Queries) ListOrderViewsByStatus(ctx context.Context, arg ListOrderViews
 	items := []ListOrderViewsByStatusRow{}
 	for rows.Next() {
 		var i ListOrderViewsByStatusRow
+		if err := rows.Scan(
+			&i.Order.ID,
+			&i.Order.RestaurantID,
+			&i.Order.BusinessDate,
+			&i.Order.Number,
+			&i.Order.TableID,
+			&i.Order.Status,
+			&i.Order.Version,
+			&i.Order.Currency,
+			&i.Order.Total,
+			&i.Order.GuestLocale,
+			&i.Order.Note,
+			&i.Order.IdempotencyKey,
+			&i.Order.RequestHash,
+			&i.Order.CancelReason,
+			&i.Order.CreatedAt,
+			&i.Order.UpdatedAt,
+			&i.Order.ClosedAt,
+			&i.TableNumber,
+			&i.TableName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderViewsForDay = `-- name: ListOrderViewsForDay :many
+SELECT o.id, o.restaurant_id, o.business_date, o.number, o.table_id, o.status, o.version, o.currency, o.total, o.guest_locale, o.note, o.idempotency_key, o.request_hash, o.cancel_reason, o.created_at, o.updated_at, o.closed_at, t.number AS table_number, t.name AS table_name
+FROM orders o
+JOIN dining_tables t ON t.id = o.table_id
+WHERE o.restaurant_id = $1 AND o.business_date = $2
+  AND (cardinality($3::text[]) = 0 OR o.status = ANY ($3::text[]))
+ORDER BY o.number DESC
+`
+
+type ListOrderViewsForDayParams struct {
+	RestaurantID uuid.UUID
+	BusinessDate time.Time
+	Statuses     []string
+}
+
+type ListOrderViewsForDayRow struct {
+	Order       Order
+	TableNumber int32
+	TableName   i18n.Text
+}
+
+// One business day's orders for the admin, newest first; no statuses
+// means all of them.
+func (q *Queries) ListOrderViewsForDay(ctx context.Context, arg ListOrderViewsForDayParams) ([]ListOrderViewsForDayRow, error) {
+	rows, err := q.db.Query(ctx, listOrderViewsForDay, arg.RestaurantID, arg.BusinessDate, arg.Statuses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderViewsForDayRow{}
+	for rows.Next() {
+		var i ListOrderViewsForDayRow
 		if err := rows.Scan(
 			&i.Order.ID,
 			&i.Order.RestaurantID,

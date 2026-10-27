@@ -1,6 +1,7 @@
 // Package admin serves the admin panel (TZ 5.3, 8.3). Managers see the
-// menu, switch dishes on and off and manage paired screens; everything
-// else is for administrators. Every change is audited with its author.
+// menu, switch dishes on and off, follow orders and reports and manage
+// paired screens; everything else is for administrators. Every change is
+// audited with its author.
 package admin
 
 import (
@@ -13,11 +14,15 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
 type Handler struct {
@@ -27,6 +32,10 @@ type Handler struct {
 	Staff       *staff.Service
 	Robots      *robots.Service
 	Devices     *devices.Service
+	Orders      *orders.Service
+	Trips       *trips.Service
+	Reports     *reports.Service
+	Clock       clock.Clock
 	MediaDir    string
 }
 
@@ -57,6 +66,10 @@ func (h *Handler) Register(g *echo.Group) {
 	g.POST("/users", h.createUser, adminOnly)
 	g.PUT("/users/:id", h.updateUser, adminOnly)
 	g.POST("/users/:id/password", h.setPassword, adminOnly)
+
+	g.GET("/orders", h.listOrders)
+	g.GET("/orders/:id", h.getOrder)
+	g.GET("/reports", h.getReport)
 
 	g.GET("/devices", h.listDevices)
 	g.DELETE("/devices/:id", h.revokeDevice)

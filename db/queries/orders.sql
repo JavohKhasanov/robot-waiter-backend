@@ -71,3 +71,23 @@ WHERE order_id = sqlc.arg(order_id) AND id = sqlc.arg(id)
 -- name: SetAllItemsReady :execrows
 UPDATE order_items SET ready_at = $2
 WHERE order_id = $1 AND ready_at IS NULL;
+
+-- name: ListOrderViewsForDay :many
+-- One business day's orders for the admin, newest first; no statuses
+-- means all of them.
+SELECT sqlc.embed(o), t.number AS table_number, t.name AS table_name
+FROM orders o
+JOIN dining_tables t ON t.id = o.table_id
+WHERE o.restaurant_id = sqlc.arg(restaurant_id) AND o.business_date = sqlc.arg(business_date)
+  AND (cardinality(sqlc.arg(statuses)::text[]) = 0 OR o.status = ANY (sqlc.arg(statuses)::text[]))
+ORDER BY o.number DESC;
+
+-- name: ListOrderHistoryWithActors :many
+-- Status history with the name of whoever made each change.
+SELECT h.id, h.from_status, h.to_status, h.actor_type, h.actor_id, h.reason, h.created_at,
+       COALESCE(u.name, d.name, '')::text AS actor_name
+FROM order_status_history h
+LEFT JOIN users u ON h.actor_type = 'staff' AND u.id = h.actor_id
+LEFT JOIN devices d ON h.actor_type = 'guest' AND d.id = h.actor_id
+WHERE h.order_id = $1
+ORDER BY h.id;

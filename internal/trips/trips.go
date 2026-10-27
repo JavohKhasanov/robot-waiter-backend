@@ -744,3 +744,60 @@ func deref(s *string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// Delivery is how one trip carried an order, for the order's history.
+type Delivery struct {
+	TripID       uuid.UUID
+	TripStatus   Status
+	Failure      string
+	Robot        string
+	Tray         int
+	StopStatus   StopStatus
+	Attempts     int
+	DispatchedAt *time.Time
+	ArrivedAt    *time.Time
+	DoneAt       *time.Time
+	FinishedAt   *time.Time
+	Handovers    []Handover
+}
+
+// Handover is one attempt at the table: success, wrong tray or timeout.
+type Handover struct {
+	Result string
+	Tray   *int
+	At     time.Time
+}
+
+// Deliveries lists the trips an order rode on, oldest first.
+func (s *Service) Deliveries(ctx context.Context, restaurantID, orderID uuid.UUID) ([]Delivery, error) {
+	rows, err := s.store.Q().ListOrderDeliveries(ctx, dbq.ListOrderDeliveriesParams{RestaurantID: restaurantID, OrderID: orderID})
+	if err != nil {
+		return nil, fmt.Errorf("trips: deliveries: %w", err)
+	}
+	hs, err := s.store.Q().ListOrderHandovers(ctx, dbq.ListOrderHandoversParams{RestaurantID: restaurantID, OrderID: &orderID})
+	if err != nil {
+		return nil, fmt.Errorf("trips: handovers: %w", err)
+	}
+	out := make([]Delivery, 0, len(rows))
+	for _, r := range rows {
+		d := Delivery{
+			TripID: r.TripID, TripStatus: Status(r.TripStatus), Failure: deref(r.Failure), Robot: r.RobotName,
+			Tray: int(r.Tray), StopStatus: StopStatus(r.StopStatus), Attempts: int(r.Attempts),
+			DispatchedAt: r.DispatchedAt, ArrivedAt: r.ArrivedAt, DoneAt: r.DoneAt, FinishedAt: r.FinishedAt,
+			Handovers: []Handover{},
+		}
+		for _, h := range hs {
+			if h.TripID != r.TripID {
+				continue
+			}
+			ho := Handover{Result: h.Result, At: h.CreatedAt}
+			if h.Tray != nil {
+				v := int(*h.Tray)
+				ho.Tray = &v
+			}
+			d.Handovers = append(d.Handovers, ho)
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}

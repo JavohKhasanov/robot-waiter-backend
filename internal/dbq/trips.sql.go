@@ -309,6 +309,114 @@ func (q *Queries) ListActiveTrips(ctx context.Context, restaurantID uuid.UUID) (
 	return items, nil
 }
 
+const listOrderDeliveries = `-- name: ListOrderDeliveries :many
+SELECT t.id AS trip_id, t.status AS trip_status, t.failure, t.dispatched_at, t.finished_at,
+       r.name AS robot_name, s.tray, st.status AS stop_status, st.attempts, st.arrived_at, st.done_at
+FROM trip_slots s
+JOIN trips t ON t.id = s.trip_id
+JOIN robots r ON r.id = t.robot_id
+JOIN trip_stops st ON st.id = s.stop_id
+WHERE t.restaurant_id = $1 AND s.order_id = $2
+ORDER BY t.created_at
+`
+
+type ListOrderDeliveriesParams struct {
+	RestaurantID uuid.UUID
+	OrderID      uuid.UUID
+}
+
+type ListOrderDeliveriesRow struct {
+	TripID       uuid.UUID
+	TripStatus   string
+	Failure      *string
+	DispatchedAt *time.Time
+	FinishedAt   *time.Time
+	RobotName    string
+	Tray         int32
+	StopStatus   string
+	Attempts     int32
+	ArrivedAt    *time.Time
+	DoneAt       *time.Time
+}
+
+// Every trip an order rode on: robot, tray and how its table stop went.
+func (q *Queries) ListOrderDeliveries(ctx context.Context, arg ListOrderDeliveriesParams) ([]ListOrderDeliveriesRow, error) {
+	rows, err := q.db.Query(ctx, listOrderDeliveries, arg.RestaurantID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOrderDeliveriesRow{}
+	for rows.Next() {
+		var i ListOrderDeliveriesRow
+		if err := rows.Scan(
+			&i.TripID,
+			&i.TripStatus,
+			&i.Failure,
+			&i.DispatchedAt,
+			&i.FinishedAt,
+			&i.RobotName,
+			&i.Tray,
+			&i.StopStatus,
+			&i.Attempts,
+			&i.ArrivedAt,
+			&i.DoneAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOrderHandovers = `-- name: ListOrderHandovers :many
+SELECT h.id, h.restaurant_id, h.trip_id, h.stop_id, h.table_id, h.order_id, h.tray, h.result, h.device_id, h.created_at FROM handover_log h
+WHERE h.restaurant_id = $1
+  AND (h.order_id = $2
+       OR h.stop_id IN (SELECT s.stop_id FROM trip_slots s WHERE s.order_id = $2))
+ORDER BY h.id
+`
+
+type ListOrderHandoversParams struct {
+	RestaurantID uuid.UUID
+	OrderID      *uuid.UUID
+}
+
+// Handover attempts for an order, and the table timeouts of its stops.
+func (q *Queries) ListOrderHandovers(ctx context.Context, arg ListOrderHandoversParams) ([]HandoverLog, error) {
+	rows, err := q.db.Query(ctx, listOrderHandovers, arg.RestaurantID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HandoverLog{}
+	for rows.Next() {
+		var i HandoverLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.RestaurantID,
+			&i.TripID,
+			&i.StopID,
+			&i.TableID,
+			&i.OrderID,
+			&i.Tray,
+			&i.Result,
+			&i.DeviceID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecentTrips = `-- name: ListRecentTrips :many
 SELECT id, restaurant_id, robot_id, status, version, current_stop, home_move_ref, failure, created_by, loaded_by, loaded_at, dispatched_at, finished_at, created_at, updated_at FROM trips
 WHERE restaurant_id = $1
