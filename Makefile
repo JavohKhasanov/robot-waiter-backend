@@ -1,7 +1,7 @@
 -include .env
 export
 
-.PHONY: env db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down
+.PHONY: env db-up db-down migrate-diff migrate-apply sqlc generate run seed demo-reset test check demo demo-seed demo-down sim sim-robot sim-robot-off
 
 env: ## create .env with fresh secrets (keeps an existing .env)
 	@test -f .env && echo ".env exists, leaving it alone" || ( \
@@ -55,3 +55,23 @@ demo-seed: ## load (or reload) demo data inside the demo stack
 
 demo-down:
 	docker compose --profile demo down
+
+# The simulated AutoXing robot stands in for the real one: the server talks
+# to it through the real LAN driver. Tables 1-4 go to its points A, C, D, S
+# and the in-memory "Demo robot" leaves the fleet, as in a real install.
+SIM_TABLES = 1:A 2:C 3:D 4:S
+
+sim: ## run the simulated robot on :8090 (TRACE=charger-motor-fault for the faulted one)
+	go run ./cmd/axsim $(if $(TRACE),-trace $(TRACE))
+
+sim-robot: ## register the simulated robot (run `make sim` first)
+	go run ./cmd/rwctl robot add -name Sim -addr 127.0.0.1:8090 -serial ""
+	go run ./cmd/rwctl robot route -name Sim -kitchen B -home "Charging pile 1046I"
+	@for tp in $(SIM_TABLES); do go run ./cmd/rwctl robot table -name Sim -table $${tp%%:*} -point $${tp##*:} || exit 1; done
+	-go run ./cmd/rwctl robot remove -name "Demo robot"
+
+sim-robot-off: ## back to the in-memory Demo robot
+	go run ./cmd/rwctl robot remove -name Sim
+	go run ./cmd/rwctl robot add -name "Demo robot" -driver fake -serial ""
+	go run ./cmd/rwctl robot route -name "Demo robot" -kitchen Kitchen -home Charger
+	@for tp in $(SIM_TABLES); do go run ./cmd/rwctl robot table -name "Demo robot" -table $${tp%%:*} -point T$${tp%%:*} || exit 1; done

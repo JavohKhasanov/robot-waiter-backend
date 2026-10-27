@@ -138,6 +138,12 @@ moves itself in a straight line, because no recording of the robot driving
 exists yet. The server talks to it through the real `autoxing_local`
 driver, so setting it up is the same rehearsal as for the robot:
 
+The short way: `make sim` in one terminal, then `make sim-robot`: it
+registers the simulated robot, puts tables 1–4 on its points A, C, D, S and
+takes the in-memory Demo robot out of the fleet. `make sim-robot-off`
+brings the Demo robot back; `make demo-reset` re-adds it too, so run
+`make sim-robot` again after a reset. By hand:
+
 ```sh
 go run ./cmd/axsim                              # healthy, docked
 go run ./cmd/axsim -trace charger-motor-fault   # as found: motor fault, then remote control
