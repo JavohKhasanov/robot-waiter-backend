@@ -94,7 +94,7 @@ func newAPI(t *testing.T) *api {
 			Trips: trips.NewService(store, ordersSvc, robotsSvc, restaurants, clk),
 		},
 		Link: &linkapi.Handler{Links: links, Auth: devSvc, AppCtx: ctx, Log: log},
-		WS: realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
+		WS:   realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
 	})
 	srv := httptest.NewServer(e)
 	t.Cleanup(srv.Close)
