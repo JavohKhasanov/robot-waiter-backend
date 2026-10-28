@@ -46,11 +46,19 @@ const (
 	TripCancelled  = "trip.cancelled"
 	TripFailed     = "trip.failed"
 	TripProblem    = "trip.problem"
+
+	CallCreated   = "call.created"
+	CallSent      = "call.sent"
+	CallArrived   = "call.arrived"
+	CallDone      = "call.done"
+	CallCancelled = "call.cancelled"
+	CallFailed    = "call.failed"
 )
 
 const (
 	AggregateOrder = "order"
 	AggregateTrip  = "trip"
+	AggregateCall  = "call"
 )
 
 // ActorType says who caused a change.

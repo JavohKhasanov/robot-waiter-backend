@@ -37,7 +37,7 @@ func (q *Queries) GetActiveTable(ctx context.Context, arg GetActiveTableParams) 
 }
 
 const getTable = `-- name: GetTable :one
-SELECT id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 AND id = $2
+SELECT id, restaurant_id, number, name, seats, robot_point_id, call_token, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 AND id = $2
 `
 
 type GetTableParams struct {
@@ -55,6 +55,7 @@ func (q *Queries) GetTable(ctx context.Context, arg GetTableParams) (DiningTable
 		&i.Name,
 		&i.Seats,
 		&i.RobotPointID,
+		&i.CallToken,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -65,7 +66,7 @@ func (q *Queries) GetTable(ctx context.Context, arg GetTableParams) (DiningTable
 const insertTable = `-- name: InsertTable :one
 INSERT INTO dining_tables (id, restaurant_id, number, name, seats, robot_point_id, is_active)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at
+RETURNING id, restaurant_id, number, name, seats, robot_point_id, call_token, is_active, created_at, updated_at
 `
 
 type InsertTableParams struct {
@@ -96,6 +97,7 @@ func (q *Queries) InsertTable(ctx context.Context, arg InsertTableParams) (Dinin
 		&i.Name,
 		&i.Seats,
 		&i.RobotPointID,
+		&i.CallToken,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -143,7 +145,7 @@ func (q *Queries) ListActiveTables(ctx context.Context, restaurantID uuid.UUID) 
 }
 
 const listAllTables = `-- name: ListAllTables :many
-SELECT id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 ORDER BY number
+SELECT id, restaurant_id, number, name, seats, robot_point_id, call_token, is_active, created_at, updated_at FROM dining_tables WHERE restaurant_id = $1 ORDER BY number
 `
 
 func (q *Queries) ListAllTables(ctx context.Context, restaurantID uuid.UUID) ([]DiningTable, error) {
@@ -162,6 +164,7 @@ func (q *Queries) ListAllTables(ctx context.Context, restaurantID uuid.UUID) ([]
 			&i.Name,
 			&i.Seats,
 			&i.RobotPointID,
+			&i.CallToken,
 			&i.IsActive,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -245,7 +248,7 @@ const updateTable = `-- name: UpdateTable :one
 UPDATE dining_tables SET
   number = $3, name = $4, seats = $5, robot_point_id = $6, is_active = $7, updated_at = now()
 WHERE restaurant_id = $1 AND id = $2
-RETURNING id, restaurant_id, number, name, seats, robot_point_id, is_active, created_at, updated_at
+RETURNING id, restaurant_id, number, name, seats, robot_point_id, call_token, is_active, created_at, updated_at
 `
 
 type UpdateTableParams struct {
@@ -276,6 +279,7 @@ func (q *Queries) UpdateTable(ctx context.Context, arg UpdateTableParams) (Dinin
 		&i.Name,
 		&i.Seats,
 		&i.RobotPointID,
+		&i.CallToken,
 		&i.IsActive,
 		&i.CreatedAt,
 		&i.UpdatedAt,

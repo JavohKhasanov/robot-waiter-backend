@@ -59,6 +59,7 @@ type DiningTable struct {
 	Name         i18n.Text
 	Seats        *int32
 	RobotPointID *string
+	CallToken    *string
 	IsActive     bool
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -217,6 +218,24 @@ type RobotPoint struct {
 	Y          float64
 	Yaw        float64
 	SyncedAt   time.Time
+}
+
+type TableCall struct {
+	ID           uuid.UUID
+	RestaurantID uuid.UUID
+	TableID      uuid.UUID
+	Source       string
+	Status       string
+	Version      int32
+	RobotID      *uuid.UUID
+	MoveRef      *string
+	LeaveAt      *time.Time
+	Failure      *string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	SentAt       *time.Time
+	ArrivedAt    *time.Time
+	FinishedAt   *time.Time
 }
 
 type Trip struct {

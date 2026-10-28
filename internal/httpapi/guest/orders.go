@@ -56,6 +56,10 @@ func (h *Handler) createOrder(c *echo.Context) error {
 		c.Response().Header().Set("Idempotent-Replayed", "true")
 		return c.JSON(http.StatusOK, view.FromOrder(o))
 	}
+	// A robot called to this table may leave once the guest has ordered.
+	if err := h.Calls.OrderPlaced(ctx, device, req.TableID); err != nil {
+		c.Logger().Warn("guest: release the called robot", "err", err)
+	}
 	return c.JSON(http.StatusCreated, view.FromOrder(o))
 }
 

@@ -24,13 +24,14 @@ type Status string
 const (
 	Problem    Status = "problem"    // an order was not received
 	Delivering Status = "delivering" // its order is on a robot, or a robot is there
+	Called     Status = "called"     // a guest called a robot to the table
 	Ready      Status = "ready"      // an order waits for a robot
 	Ordered    Status = "ordered"    // an order is being made
 	Served     Status = "served"     // delivered within ServedFor
 	Free       Status = "free"
 )
 
-var urgency = []Status{Problem, Delivering, Ready, Ordered, Served, Free}
+var urgency = []Status{Problem, Delivering, Called, Ready, Ordered, Served, Free}
 
 // ServedFor is how long a table shows "served" after its last delivery.
 const ServedFor = 30 * time.Minute
@@ -52,6 +53,13 @@ type Table struct {
 	Orders []Order
 	// Robot is the robot on its way to the table or standing at it.
 	Robot string
+	// Call is the robot call open for the table, if any (package calls).
+	Call *Call
+}
+
+type Call struct {
+	ID     uuid.UUID
+	Status string
 }
 
 type Service struct {
@@ -107,6 +115,19 @@ func (s *Service) Tables(ctx context.Context, restaurantID uuid.UUID) ([]Table, 
 			t.Orders = append(t.Orders, Order{ID: o.ID, Number: int(o.Number), Status: o.Status})
 		}
 		t.raise(st, o.UpdatedAt)
+	}
+	called, err := q.ListHallCalls(ctx, restaurantID)
+	if err != nil {
+		return nil, fmt.Errorf("hall: calls: %w", err)
+	}
+	for _, c := range called {
+		if t := byTable[c.TableID]; t != nil {
+			if c.RobotName != "" {
+				t.Robot = c.RobotName
+			}
+			t.Call = &Call{ID: c.ID, Status: c.Status}
+			t.raise(Called, c.CreatedAt)
+		}
 	}
 	for _, st := range stops {
 		if t := byTable[st.TableID]; t != nil {

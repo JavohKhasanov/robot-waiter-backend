@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/calls"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
@@ -25,6 +26,7 @@ import (
 type Handler struct {
 	Restaurants *restaurant.Service
 	Hall        *hall.Service
+	Calls       *calls.Service
 	Menu        *menu.Service
 	Tables      *tables.Service
 	Orders      *orders.Service

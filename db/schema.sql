@@ -60,6 +60,7 @@ CREATE TABLE dining_tables (
   name           jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(name) = 'object'),
   seats          int CHECK (seats > 0),
   robot_point_id text,                          -- point on the robot map, set in admin
+  call_token     text UNIQUE,                   -- in the table's QR code: calls a robot (package calls)
   is_active      boolean NOT NULL DEFAULT true,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
@@ -249,6 +250,29 @@ CREATE TABLE audit_log (
 CREATE INDEX audit_log_restaurant_idx ON audit_log (restaurant_id, created_at);
 
 -- One robot run: load at the kitchen, visit tables in order, return home.
+-- A robot called to a table: from the table's QR code or by staff. It goes
+-- there, waits for the guest to order on its screen, then goes home.
+CREATE TABLE table_calls (
+  id            uuid PRIMARY KEY,
+  restaurant_id uuid NOT NULL REFERENCES restaurants (id),
+  table_id      uuid NOT NULL REFERENCES dining_tables (id),
+  source        text NOT NULL CHECK (source IN ('qr', 'staff')),
+  status        text NOT NULL CHECK (status IN ('waiting', 'sent', 'arrived', 'done', 'cancelled', 'failed')),
+  version       int NOT NULL DEFAULT 1,
+  robot_id      uuid REFERENCES robots (id),
+  move_ref      text,                           -- driver move id of the way to the table
+  leave_at      timestamptz,                    -- when an arrived robot goes home
+  failure       text,
+  created_by    uuid REFERENCES users (id),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  sent_at       timestamptz,
+  arrived_at    timestamptz,
+  finished_at   timestamptz
+);
+-- One open call per table, and a robot answers one call at a time.
+CREATE UNIQUE INDEX table_calls_open_table ON table_calls (table_id) WHERE status IN ('waiting', 'sent', 'arrived');
+CREATE UNIQUE INDEX table_calls_open_robot ON table_calls (robot_id) WHERE status IN ('sent', 'arrived');
+
 CREATE TABLE trips (
   id              uuid PRIMARY KEY,
   restaurant_id   uuid NOT NULL REFERENCES restaurants (id),

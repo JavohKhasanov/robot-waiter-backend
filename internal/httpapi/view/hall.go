@@ -19,6 +19,13 @@ type HallTable struct {
 	Since  *time.Time  `json:"since"`
 	Orders []HallOrder `json:"orders"`
 	Robot  string      `json:"robot,omitempty"`
+	Call   *HallCall   `json:"call"`
+}
+
+// HallCall is the robot call open for a table.
+type HallCall struct {
+	ID     uuid.UUID `json:"id"`
+	Status string    `json:"status"`
 }
 
 type HallOrder struct {
@@ -31,6 +38,9 @@ func FromHall(ts []hall.Table) []HallTable {
 	out := make([]HallTable, 0, len(ts))
 	for _, t := range ts {
 		v := HallTable{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats, Status: t.Status, Orders: make([]HallOrder, 0, len(t.Orders)), Robot: t.Robot}
+		if t.Call != nil {
+			v.Call = &HallCall{ID: t.Call.ID, Status: t.Call.Status}
+		}
 		if !t.Since.IsZero() {
 			since := t.Since
 			v.Since = &since

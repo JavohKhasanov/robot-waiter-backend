@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/calls"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/view"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
@@ -36,6 +37,12 @@ type Projector struct {
 	trips  TripLoader
 	robots RobotLoader
 	log    *slog.Logger
+	// Calls loads robot calls; nil leaves their events unpublished.
+	Calls CallLoader
+}
+
+type CallLoader interface {
+	Get(ctx context.Context, restaurantID, id uuid.UUID) (calls.Call, error)
 }
 
 func NewProjector(hub *Hub, orders OrderLoader, trips TripLoader, robots RobotLoader, log *slog.Logger) *Projector {
@@ -48,6 +55,26 @@ func (p *Projector) Handle(ctx context.Context, e events.Stored) {
 		p.order(ctx, e)
 	case events.AggregateTrip:
 		p.trip(ctx, e)
+	case events.AggregateCall:
+		p.call(ctx, e)
+	}
+}
+
+// call goes to the kitchen's hall view and to the robot's screen, which
+// shows the table it was called to.
+func (p *Projector) call(ctx context.Context, e events.Stored) {
+	if p.Calls == nil {
+		return
+	}
+	c, err := p.Calls.Get(ctx, e.RestaurantID, e.AggregateID)
+	if err != nil {
+		p.log.Error("realtime: load call for event", "event", e.Type, "id", e.ID, "err", err)
+		return
+	}
+	v := view.FromCall(c)
+	p.hub.Publish(Message{Type: e.Type, Channel: ChannelKitchen, EventID: e.ID, Data: v})
+	if c.RobotID != nil {
+		p.hub.Publish(Message{Type: e.Type, Channel: RobotChannel(*c.RobotID), EventID: e.ID, Data: v})
 	}
 }
 

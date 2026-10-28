@@ -127,6 +127,12 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 	if err != nil {
 		return Trip{}, err
 	}
+	// A robot called to a table is busy there until it leaves (package calls).
+	if _, err := s.store.Q().GetOpenCallIDForRobot(ctx, &robotID); err == nil {
+		return Trip{}, apperr.Conflict("robot_on_call", "the robot is answering a table's call")
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return Trip{}, fmt.Errorf("trips: robot's call: %w", err)
+	}
 	if err := validateAssignments(as, rb.Trays); err != nil {
 		return Trip{}, err
 	}

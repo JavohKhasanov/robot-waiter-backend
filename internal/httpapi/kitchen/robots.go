@@ -18,6 +18,9 @@ import (
 func (h *Handler) registerRobots(g *echo.Group) {
 	g.GET("/robots", h.listRobots)
 	g.POST("/robots/:id/go", h.sendRobot)
+	g.GET("/calls", h.listCalls)
+	g.POST("/calls", h.sendToTable)
+	g.POST("/calls/:id/cancel", h.cancelCall)
 	g.GET("/trips", h.listTrips)
 	g.POST("/trips", h.createTrip)
 	g.POST("/trips/:id/confirm-loading", h.tripAction(h.Trips.ConfirmLoading))
@@ -66,7 +69,52 @@ func (h *Handler) sendRobot(c *echo.Context) error {
 	if _, err := h.Robots.Errand(ctx, r, point); err != nil {
 		return err
 	}
+	// Sent elsewhere, it no longer answers a table's call.
+	if err := h.Calls.CancelForRobot(ctx, r.RestaurantID, r.ID, actor(authmw.MustStaff(c))); err != nil {
+		return err
+	}
 	return c.NoContent(http.StatusAccepted)
+}
+
+func (h *Handler) listCalls(c *echo.Context) error {
+	list, err := h.Calls.Open(c.Request().Context(), authmw.MustStaff(c).RestaurantID)
+	if err != nil {
+		return err
+	}
+	out := make([]view.Call, 0, len(list))
+	for _, x := range list {
+		out = append(out, view.FromCall(x))
+	}
+	return c.JSON(http.StatusOK, map[string]any{"calls": out})
+}
+
+type callRequest struct {
+	RobotID uuid.UUID `json:"robot_id"`
+	TableID uuid.UUID `json:"table_id"`
+}
+
+// sendToTable sends a robot to a table, for a guest who asked a waiter.
+func (h *Handler) sendToTable(c *echo.Context) error {
+	var req callRequest
+	if err := httpio.DecodeJSON(c, &req); err != nil {
+		return err
+	}
+	call, err := h.Calls.Send(c.Request().Context(), authmw.MustStaff(c), req.RobotID, req.TableID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusCreated, view.FromCall(call))
+}
+
+func (h *Handler) cancelCall(c *echo.Context) error {
+	id, err := httpio.PathUUID(c, "id", "call_not_found")
+	if err != nil {
+		return err
+	}
+	if err := h.Calls.Cancel(c.Request().Context(), authmw.MustStaff(c).RestaurantID, id, actor(authmw.MustStaff(c))); err != nil {
+		return err
+	}
+	return c.NoContent(http.StatusNoContent)
 }
 
 func (h *Handler) listTrips(c *echo.Context) error {

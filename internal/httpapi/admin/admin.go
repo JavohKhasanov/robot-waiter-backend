@@ -59,6 +59,7 @@ func (h *Handler) Register(g *echo.Group) {
 	g.GET("/tables", h.listTables, adminOnly)
 	g.POST("/tables", h.saveTable, adminOnly)
 	g.PUT("/tables/:id", h.saveTable, adminOnly)
+	g.POST("/tables/:id/call-token", h.newCallToken, adminOnly)
 
 	g.GET("/robots", h.listRobots, adminOnly)
 	g.POST("/robots", h.addRobot, adminOnly)

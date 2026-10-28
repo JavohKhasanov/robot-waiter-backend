@@ -22,6 +22,7 @@ func (h *Handler) registerRobot(g *echo.Group) {
 	g.GET("/robot", h.getRobot)
 	g.POST("/robot/trays/:tray/check", h.checkTray)
 	g.POST("/robot/handover", h.handover)
+	g.POST("/robot/call/release", h.releaseCall)
 }
 
 type robotRef struct {
@@ -70,6 +71,8 @@ type robotResponse struct {
 	Trip  *view.RobotTrip `json:"trip"`
 	// HandoverSeconds is how long the robot waits at a table.
 	HandoverSeconds int `json:"handover_seconds"`
+	// Call is the table the robot was called to: the screen serves it.
+	Call *view.Call `json:"call"`
 }
 
 func (h *Handler) getRobot(c *echo.Context) error {
@@ -92,6 +95,14 @@ func (h *Handler) writeRobot(c *echo.Context, robotID *uuid.UUID) error {
 		return err
 	}
 	resp.Robot = &robotRef{ID: r.ID, Name: r.Name, Trays: r.Trays}
+	call, err := h.Calls.ForRobot(ctx, d.RestaurantID, r.ID)
+	if err != nil {
+		return err
+	}
+	if call != nil {
+		v := view.FromCall(*call)
+		resp.Call = &v
+	}
 	t, ok, err := h.Trips.ForRobot(ctx, d.RestaurantID, r.ID)
 	if err != nil {
 		return err
@@ -138,6 +149,15 @@ func (h *Handler) handover(c *echo.Context) error {
 	}
 	d := authmw.MustDevice(c)
 	if _, err := h.Trips.CompleteHandover(c.Request().Context(), d, req.StopID); err != nil {
+		return err
+	}
+	return h.writeRobot(c, d.RobotID)
+}
+
+// releaseCall is the guest at a called robot saying "done": it leaves.
+func (h *Handler) releaseCall(c *echo.Context) error {
+	d := authmw.MustDevice(c)
+	if err := h.Calls.Release(c.Request().Context(), d); err != nil {
 		return err
 	}
 	return h.writeRobot(c, d.RobotID)

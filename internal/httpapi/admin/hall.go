@@ -37,6 +37,8 @@ type tableDTO struct {
 	Seats   *int      `json:"seats"`
 	PointID string    `json:"point_id"`
 	Active  bool      `json:"active"`
+	// CallToken goes into the table's QR code: /c/<token> calls a robot.
+	CallToken string `json:"call_token"`
 }
 
 type pointDTO struct {
@@ -51,6 +53,9 @@ type pointDTO struct {
 func (h *Handler) listTables(c *echo.Context) error {
 	ctx := c.Request().Context()
 	rid := authmw.MustStaff(c).RestaurantID
+	if err := h.Tables.EnsureCallTokens(ctx, rid); err != nil {
+		return err
+	}
 	list, err := h.Tables.ListAll(ctx, rid)
 	if err != nil {
 		return err
@@ -101,7 +106,20 @@ func (h *Handler) saveTable(c *echo.Context) error {
 }
 
 func toTable(t tables.AdminTable) tableDTO {
-	return tableDTO{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats, PointID: t.PointID, Active: t.Active}
+	return tableDTO{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats, PointID: t.PointID, Active: t.Active, CallToken: t.CallToken}
+}
+
+// newCallToken retires a table's printed QR code.
+func (h *Handler) newCallToken(c *echo.Context) error {
+	id, err := httpio.PathUUID(c, "id", "table_not_found")
+	if err != nil {
+		return err
+	}
+	t, err := h.Tables.NewCallToken(c.Request().Context(), by(c), id)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, toTable(t))
 }
 
 // --- robots -------------------------------------------------------------

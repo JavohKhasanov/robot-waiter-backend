@@ -34,6 +34,7 @@ const (
 	DishImageSet    = "menu.dish_image"
 	MenuReordered   = "menu.reordered"
 	TableSaved      = "table.saved"
+	TableCallCode   = "table.call_code_renewed"
 	RobotSaved      = "robot.saved"
 	RobotPointsSync = "robot.points_synced"
 	SettingsSaved   = "settings.saved"

@@ -13,6 +13,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/linkapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/public"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
 )
 
@@ -28,6 +29,7 @@ type Deps struct {
 	Kitchen    *kitchen.Handler
 	Admin      *admin.Handler
 	Link       *linkapi.Handler
+	Public     *public.Handler
 	WS         echo.HandlerFunc
 }
 
@@ -45,6 +47,10 @@ func Register(e *echo.Echo, d Deps) {
 		d.Admin.RegisterUploads(e.Group("/api/v1/admin", middleware.BodyLimit(media.MaxUploadBytes+64<<10), authmw.Staff(d.StaffAuth, auth.RoleAdmin)))
 	}
 	v1.GET("/ws", d.WS)
+	// No sign-in: the page behind a table's QR code.
+	if d.Public != nil {
+		d.Public.Register(v1.Group("/public"))
+	}
 	// A robot's own app: pairs with a code, then keeps its link open.
 	if d.Link != nil {
 		d.Link.Register(v1.Group("/robot-link"))

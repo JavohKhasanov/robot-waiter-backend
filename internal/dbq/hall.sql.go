@@ -12,6 +12,48 @@ import (
 	"github.com/google/uuid"
 )
 
+const listHallCalls = `-- name: ListHallCalls :many
+SELECT c.id, c.table_id, c.status, c.created_at, COALESCE(r.name, '') AS robot_name
+FROM table_calls c
+LEFT JOIN robots r ON r.id = c.robot_id
+WHERE c.restaurant_id = $1 AND c.status IN ('waiting', 'sent', 'arrived')
+`
+
+type ListHallCallsRow struct {
+	ID        uuid.UUID
+	TableID   uuid.UUID
+	Status    string
+	CreatedAt time.Time
+	RobotName string
+}
+
+// Tables a robot was called to and has not left yet.
+func (q *Queries) ListHallCalls(ctx context.Context, restaurantID uuid.UUID) ([]ListHallCallsRow, error) {
+	rows, err := q.db.Query(ctx, listHallCalls, restaurantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListHallCallsRow{}
+	for rows.Next() {
+		var i ListHallCallsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TableID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.RobotName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHallOrders = `-- name: ListHallOrders :many
 SELECT o.id, o.table_id, o.number, o.status, o.updated_at
 FROM orders o

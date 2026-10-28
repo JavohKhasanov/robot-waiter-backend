@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/audit"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/calls"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
@@ -32,6 +33,8 @@ type AdminTable struct {
 	Seats   *int
 	PointID string // empty: the robot cannot deliver here yet
 	Active  bool
+	// CallToken is the secret in the table's QR code (package calls).
+	CallToken string
 }
 
 type Input struct {
@@ -160,8 +163,50 @@ func adminTable(r dbq.DiningTable) AdminTable {
 	if r.RobotPointID != nil {
 		t.PointID = *r.RobotPointID
 	}
+	if r.CallToken != nil {
+		t.CallToken = *r.CallToken
+	}
 	if t.Name == nil {
 		t.Name = i18n.Text{}
 	}
 	return t
+}
+
+// EnsureCallTokens gives every table that has none a QR code secret.
+func (s *Service) EnsureCallTokens(ctx context.Context, restaurantID uuid.UUID) error {
+	ids, err := s.store.Q().ListTablesWithoutCallToken(ctx, restaurantID)
+	if err != nil {
+		return fmt.Errorf("tables: without call token: %w", err)
+	}
+	for _, id := range ids {
+		token := calls.NewToken()
+		if _, err := s.store.Q().SetTableCallToken(ctx, dbq.SetTableCallTokenParams{RestaurantID: restaurantID, ID: id, CallToken: &token}); err != nil {
+			return fmt.Errorf("tables: set call token: %w", err)
+		}
+	}
+	return nil
+}
+
+// NewCallToken replaces a table's QR code secret: the printed code stops
+// working, for a code that was copied or taken home.
+func (s *Service) NewCallToken(ctx context.Context, by audit.By, id uuid.UUID) (AdminTable, error) {
+	token := calls.NewToken()
+	err := s.store.InTx(ctx, func(q *dbq.Queries) error {
+		n, err := q.SetTableCallToken(ctx, dbq.SetTableCallTokenParams{RestaurantID: by.RestaurantID, ID: id, CallToken: &token})
+		if err != nil {
+			return fmt.Errorf("tables: set call token: %w", err)
+		}
+		if n == 0 {
+			return apperr.NotFound("table_not_found", "table not found")
+		}
+		return audit.Record(ctx, q, by.Entry(audit.TableCallCode, "table", id.String(), nil, nil))
+	})
+	if err != nil {
+		return AdminTable{}, err
+	}
+	row, err := s.store.Q().GetTable(ctx, dbq.GetTableParams{RestaurantID: by.RestaurantID, ID: id})
+	if err != nil {
+		return AdminTable{}, fmt.Errorf("tables: get: %w", err)
+	}
+	return adminTable(row), nil
 }

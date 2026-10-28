@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/calls"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
@@ -22,6 +23,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/linkapi"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/public"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
@@ -79,6 +81,7 @@ func run() error {
 	devicesSvc := devices.NewService(store, authSvc, clk)
 	robotsSvc := robots.NewService(store, clk)
 	hallSvc := hall.NewService(store, restaurants, clk)
+	callsSvc := calls.NewService(store, robotsSvc, clk, log)
 	// Robots the server cannot reach on a LAN dial in through their app.
 	linkHub := robotlink.NewHub(clk, log)
 	robotsSvc.Links = linkHub
@@ -90,6 +93,7 @@ func run() error {
 	g, gctx := errgroup.WithContext(ctx)
 	hub := realtime.NewHub(log)
 	projector := realtime.NewProjector(hub, ordersSvc, tripsSvc, robotsSvc, log)
+	projector.Calls = callsSvc
 	relay := events.NewRelay(pool.Config().ConnConfig, log)
 	relay.Subscribe(projector.Handle)
 	relay.OnReconnect(projector.Resync)
@@ -131,6 +135,7 @@ func run() error {
 		},
 		Guest: &guest.Handler{
 			Hall:        hallSvc,
+			Calls:       callsSvc,
 			Restaurants: restaurants,
 			Menu:        menuSvc,
 			Tables:      tablesSvc,
@@ -142,6 +147,7 @@ func run() error {
 		},
 		Kitchen: &kitchen.Handler{
 			Hall:        hallSvc,
+			Calls:       callsSvc,
 			Restaurants: restaurants,
 			Orders:      ordersSvc,
 			Robots:      robotsSvc,
@@ -163,12 +169,14 @@ func run() error {
 			Clock:       clk,
 			MediaDir:    cfg.MediaDir,
 		},
-		Link: &linkapi.Handler{Links: links, Auth: devicesSvc, AppCtx: gctx, Log: log},
+		Link:   &linkapi.Handler{Links: links, Auth: devicesSvc, AppCtx: gctx, Log: log},
+		Public: &public.Handler{Calls: callsSvc, Restaurants: restaurants},
 	})
 
 	g.Go(func() error { return relay.Run(gctx) })
 	g.Go(func() error { return robotsSvc.Monitor(gctx, log) })
 	g.Go(func() error { return trips.NewRunner(tripsSvc, log).Run(gctx) })
+	g.Go(func() error { return callsSvc.Run(gctx) })
 	g.Go(func() error { return httpx.Serve(gctx, log, cfg.HTTPAddr, e, cfg.ShutdownTimeout) })
 	return g.Wait()
 }

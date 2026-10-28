@@ -16,3 +16,10 @@ JOIN trips t ON t.id = s.trip_id
 JOIN robots r ON r.id = t.robot_id
 WHERE t.restaurant_id = $1 AND t.status IN ('loading', 'delivering')
   AND s.status IN ('pending', 'starting', 'moving', 'arrived');
+
+-- name: ListHallCalls :many
+-- Tables a robot was called to and has not left yet.
+SELECT c.id, c.table_id, c.status, c.created_at, COALESCE(r.name, '') AS robot_name
+FROM table_calls c
+LEFT JOIN robots r ON r.id = c.robot_id
+WHERE c.restaurant_id = $1 AND c.status IN ('waiting', 'sent', 'arrived');
