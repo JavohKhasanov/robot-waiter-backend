@@ -18,6 +18,7 @@ import (
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/admin"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
@@ -75,6 +76,7 @@ func newAPI(t *testing.T) *api {
 	t.Cleanup(cancel)
 
 	robotsSvc := robots.NewService(store, clk)
+	hallSvc := hall.NewService(store, restaurants, clk)
 	linkHub := robotlink.NewHub(clk, log)
 	linkHub.CheckEvery = 50 * time.Millisecond
 	robotsSvc.Links = linkHub
@@ -85,8 +87,8 @@ func newAPI(t *testing.T) *api {
 	httpapi.Register(e, httpapi.Deps{
 		DB: store, MediaDir: mediaDir, StaffAuth: authSvc, DeviceAuth: devSvc,
 		Auth:    &authapi.Handler{Auth: authSvc, Devices: devSvc, Restaurants: restaurants, CookieSecure: "auto"},
-		Guest:   &guest.Handler{Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Orders: ordersSvc, Clock: clk},
-		Kitchen: &kitchen.Handler{Restaurants: restaurants, Orders: ordersSvc, Clock: clk},
+		Guest:   &guest.Handler{Restaurants: restaurants, Hall: hallSvc, Menu: menuSvc, Tables: tablesSvc, Orders: ordersSvc, Clock: clk},
+		Kitchen: &kitchen.Handler{Restaurants: restaurants, Hall: hallSvc, Orders: ordersSvc, Clock: clk},
 		Admin: &admin.Handler{
 			Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Staff: staff.NewService(store),
 			Robots: robotsSvc, Links: links, Devices: devSvc, MediaDir: mediaDir,

@@ -1,0 +1,44 @@
+package view
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
+)
+
+// HallTable is a table with what it is waiting for (package hall).
+type HallTable struct {
+	ID     uuid.UUID   `json:"id"`
+	Number int         `json:"number"`
+	Name   i18n.Text   `json:"name"`
+	Seats  *int        `json:"seats"`
+	Status hall.Status `json:"status"`
+	Since  *time.Time  `json:"since"`
+	Orders []HallOrder `json:"orders"`
+	Robot  string      `json:"robot,omitempty"`
+}
+
+type HallOrder struct {
+	ID     uuid.UUID `json:"id"`
+	Number int       `json:"number"`
+	Status string    `json:"status"`
+}
+
+func FromHall(ts []hall.Table) []HallTable {
+	out := make([]HallTable, 0, len(ts))
+	for _, t := range ts {
+		v := HallTable{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats, Status: t.Status, Orders: make([]HallOrder, 0, len(t.Orders)), Robot: t.Robot}
+		if !t.Since.IsZero() {
+			since := t.Since
+			v.Since = &since
+		}
+		for _, o := range t.Orders {
+			v.Orders = append(v.Orders, HallOrder{ID: o.ID, Number: o.Number, Status: o.Status})
+		}
+		out = append(out, v)
+	}
+	return out
+}

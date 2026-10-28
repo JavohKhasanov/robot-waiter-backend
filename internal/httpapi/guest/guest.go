@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v5"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
@@ -23,6 +24,7 @@ import (
 
 type Handler struct {
 	Restaurants *restaurant.Service
+	Hall        *hall.Service
 	Menu        *menu.Service
 	Tables      *tables.Service
 	Orders      *orders.Service
@@ -124,6 +126,7 @@ type tableDTO struct {
 	Number int       `json:"number"`
 	Name   i18n.Text `json:"name"`
 	Seats  *int      `json:"seats"`
+	Status string    `json:"status"` // package hall
 }
 
 func (h *Handler) listTables(c *echo.Context) error {
@@ -132,13 +135,14 @@ func (h *Handler) listTables(c *echo.Context) error {
 	if err != nil {
 		return err
 	}
-	ts, err := h.Tables.ListActive(ctx, r.ID)
+	// Staff pick the screen's table here; the status shows which are busy.
+	ts, err := h.Hall.Tables(ctx, r.ID)
 	if err != nil {
 		return err
 	}
 	out := make([]tableDTO, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, tableDTO{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats})
+		out = append(out, tableDTO{ID: t.ID, Number: t.Number, Name: t.Name, Seats: t.Seats, Status: string(t.Status)})
 	}
 	return c.JSON(http.StatusOK, map[string]any{"tables": out})
 }

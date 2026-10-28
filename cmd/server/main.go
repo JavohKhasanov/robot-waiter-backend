@@ -15,6 +15,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/devices"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/admin"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
@@ -77,6 +78,7 @@ func run() error {
 	authSvc := auth.NewService(store, tokens, clk, cfg.RefreshTTL, auth.NewLimiter(5, 15*time.Minute))
 	devicesSvc := devices.NewService(store, authSvc, clk)
 	robotsSvc := robots.NewService(store, clk)
+	hallSvc := hall.NewService(store, restaurants, clk)
 	// Robots the server cannot reach on a LAN dial in through their app.
 	linkHub := robotlink.NewHub(clk, log)
 	robotsSvc.Links = linkHub
@@ -128,6 +130,7 @@ func run() error {
 			CookieSecure: cfg.CookieSecure,
 		},
 		Guest: &guest.Handler{
+			Hall:        hallSvc,
 			Restaurants: restaurants,
 			Menu:        menuSvc,
 			Tables:      tablesSvc,
@@ -138,6 +141,7 @@ func run() error {
 			Clock:       clk,
 		},
 		Kitchen: &kitchen.Handler{
+			Hall:        hallSvc,
 			Restaurants: restaurants,
 			Orders:      ordersSvc,
 			Robots:      robotsSvc,

@@ -12,6 +12,7 @@ import (
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/events"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/hall"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/httpio"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/view"
@@ -24,6 +25,7 @@ import (
 
 type Handler struct {
 	Restaurants *restaurant.Service
+	Hall        *hall.Service
 	Orders      *orders.Service
 	Robots      *robots.Service
 	Trips       *trips.Service
@@ -38,6 +40,7 @@ func (h *Handler) Register(g *echo.Group) {
 	g.POST("/orders/:id/items/:item/ready", h.itemReady(true))
 	g.DELETE("/orders/:id/items/:item/ready", h.itemReady(false))
 	g.POST("/orders/:id/cancel", h.cancel)
+	g.GET("/hall", h.hall)
 	h.registerRobots(g)
 }
 
@@ -140,4 +143,13 @@ func (h *Handler) cancel(c *echo.Context) error {
 		return err
 	}
 	return c.JSON(http.StatusOK, view.FromOrder(o))
+}
+
+// hall is every table with what it waits for, for the hall view.
+func (h *Handler) hall(c *echo.Context) error {
+	ts, err := h.Hall.Tables(c.Request().Context(), authmw.MustStaff(c).RestaurantID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, map[string]any{"tables": view.FromHall(ts), "server_time": h.Clock.Now()})
 }
