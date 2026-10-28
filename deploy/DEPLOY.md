@@ -6,9 +6,9 @@ restaurant: use `compose.yaml` with the `app` profile, and the robots
 switch to the `autoxing_local` driver.
 
 ```
-Internet ─► proxy with TLS (pos-caddy-1) ─► 172.17.0.1:3030  web: Caddy, the frontend, /api, /media
+robot.staydy.uz ─► proxy with TLS (pos-caddy-1) ─► 172.17.0.1:3030  web: Caddy, the frontend, /api, /media
                                                               └─► server ─► postgres (no published port)
-Robots: our app on each robot dials wss://<subdomain>/api/v1/robot-link
+Robots: our app on each robot dials wss://robot.staydy.uz/api/v1/robot-link
 ```
 
 Only port **3030** is published, and only on the Docker bridge, so the
@@ -47,8 +47,8 @@ Add each `.pub` file under GitHub → the repo → Settings → Deploy keys, as
 read-only. Then clone both repos side by side:
 
 ```bash
-git clone -b feat/slice-1 git@github-rw-backend:JavohKhasanov/robot-waiter-backend.git
-git clone -b feat/slice-1 git@github-rw-frontend:JavohKhasanov/robot-waiter-frontend.git
+git clone -b main git@github-rw-backend:JavohKhasanov/robot-waiter-backend.git
+git clone -b main git@github-rw-frontend:JavohKhasanov/robot-waiter-frontend.git
 ```
 
 ## 2. Create `.env`
@@ -71,17 +71,19 @@ for a demo.
 ```
 
 The script pulls both repos, builds the images and starts everything. It
-then waits until `/api/health` answers. Run the same command for every
-update. The database schema migrates on each start.
+then waits until `/api/health` answers. The database schema migrates on
+each start. After this first run, GitHub Actions runs the same script
+(section 8).
 
 ## 4. Point the subdomain at it
 
-1. Create a DNS A record for the subdomain pointing at the server's IP.
+1. Create a DNS A record for the subdomain pointing at the server's IP. For
+   `robot.staydy.uz` this is done (167.86.111.119).
 2. Add a block for it to the Caddyfile of the proxy container. Caddy gets
    the certificate itself:
 
    ```
-   robot.example.uz {
+   robot.staydy.uz {
    	reverse_proxy 172.17.0.1:3030
    }
    ```
@@ -126,8 +128,8 @@ them.
   2. On the robot, open the screen app's settings (five taps in the
      top-left corner) → Robot link, and enter the code.
   3. Then **Read map**, and set the kitchen and home points.
-- **Robot screens:** set the app's server address to
-  `https://<subdomain>` and pair as usual.
+- **Robot screens:** set the app's server address to `robot.staydy.uz`
+  (a bare domain means https) and pair as usual.
 
 ## 7. Backups
 
@@ -142,3 +144,28 @@ dc run --rm backup restore db-YYYYMMDD-HHMMSS.dump
 dc run --rm backup restore-media media-YYYYMMDD-HHMMSS.tar.gz   # if photos too
 dc start server
 ```
+
+## 8. Deploy on push (GitHub Actions)
+
+Both repos have `.github/workflows/deploy.yml`. Every push and pull request
+runs the checks:
+
+- **Backend:** gofmt, vet and the tests against a Postgres service.
+- **Frontend:** the type check and the build.
+
+A push to `main` that passes the checks connects to the server over SSH and
+runs `./deploy/deploy.sh`. The script pulls both repos, so a push to either
+repo deploys the latest of both. A concurrency group and the script's lock
+keep two deploys from overlapping.
+
+Before the first deploy:
+
+1. Add these secrets to **both** repos (Settings → Secrets and variables →
+   Actions): `SERVER_HOST` (167.86.111.119), `SERVER_USER`,
+   `SERVER_SSH_KEY` (a private key whose public half is in that user's
+   `~/.ssh/authorized_keys`) and, if needed, `SERVER_PORT`.
+2. Do the first start by hand (sections 1–4). The workflow only updates an
+   installation that already exists.
+
+Day to day, work goes on a `feat/...` branch. Merging it into `main`
+deploys it.
