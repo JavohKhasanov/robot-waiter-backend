@@ -99,6 +99,9 @@ POST   /api/v1/auth/login | refresh | logout
 GET    /api/v1/auth/me
 POST   /api/v1/devices/pair                       {"login", "password", "name"}
 GET    /api/v1/ws?channels=kitchen,guest:<id>     WebSocket
+POST   /api/v1/admin/robots/:id/link-code         a code to pair a robot's app (admin)
+POST   /api/v1/robot-link/pair                    {"code", "name"} → {"key", "robot_id"}
+GET    /api/v1/robot-link                         the robot app's WebSocket (X-Device-Key)
 GET    /media/*                                   local images
 ```
 
@@ -113,6 +116,7 @@ order with `200` and `Idempotent-Replayed: true`; a different body is `422`.
 | Robot screen | `X-Device-Key` from pairing | `/api/v1/guest/*`, socket channel `guest:<order>` (`device_key` query) |
 | Staff (any role) | `Authorization: Bearer <access token>` | `/api/v1/kitchen/*`, socket channel `kitchen` (`access_token` query) |
 | Manager / admin | login + password | `POST /api/v1/devices/pair` |
+| Robot's app (robot link) | pairing code from the panel, then `X-Device-Key` | `GET /api/v1/robot-link` only |
 
 - `POST /api/v1/auth/login` returns a 15-minute access token and sets the
   refresh token as an `HttpOnly`, `SameSite=Strict` cookie scoped to
@@ -159,6 +163,22 @@ Faults the recordings lack are injected while it runs:
 fails the current move; `curl 127.0.0.1:8090/_sim` shows its state.
 New recordings from `tools/robot-watch.py` (in the project folder) replay
 with `-trace path/to/trace.jsonl`.
+
+### Robots outside the LAN
+
+When the server runs in the cloud, a robot is added with the driver
+`autoxing_link`. Our Android app on the robot then dials in and relays its
+LAN API (`internal/robotlink`). The LAN driver and the trip runner run
+unchanged on top of it. To try it without the robot:
+
+1. Run `make sim`.
+2. Add a robot with that driver in the admin panel, and press **Pairing
+   code** on it.
+3. Run the app (robot-waiter-mobile) on an emulator. Use the server address
+   `10.0.2.2:5173` and the robot API `10.0.2.2:8090`, then enter the code.
+
+In Go tests, `internal/robotlink/linktest` plays the app. The recorded trip
+runs over the LAN and over a link alike (`internal/trips/faults_test.go`).
 
 A robot whose `/wheel_state` reports an error, a mode other than `auto` or
 the emergency stop, or whose position is lost, is not sent anywhere:
