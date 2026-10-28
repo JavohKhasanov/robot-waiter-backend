@@ -24,6 +24,7 @@ const (
 	UserActiveChanged = "user.active_changed"
 	UserPasswordSet   = "user.password_set"
 	DeviceRevoked     = "device.revoked"
+	CarPadLinkIssued  = "device.carpad_link_issued"
 
 	// Admin panel (TZ 5.3).
 	CategorySaved   = "menu.category_saved"

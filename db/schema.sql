@@ -221,7 +221,7 @@ CREATE TABLE devices (
   id            uuid PRIMARY KEY,
   restaurant_id uuid NOT NULL REFERENCES restaurants (id),
   name          text NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('guest_screen')),
+  kind          text NOT NULL CHECK (kind IN ('guest_screen', 'carpad_page')), -- carpad_page: our page inside CarPad (TZ 5.1.4)
   key_hash      bytea NOT NULL UNIQUE,          -- sha256 of the key
   key_prefix    text NOT NULL,                  -- first characters, to recognise a key in lists
   paired_by     uuid REFERENCES users (id),

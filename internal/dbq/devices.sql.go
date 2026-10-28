@@ -42,8 +42,8 @@ func (q *Queries) GetActiveDeviceByKeyHash(ctx context.Context, keyHash []byte) 
 }
 
 const insertDevice = `-- name: InsertDevice :exec
-INSERT INTO devices (id, restaurant_id, name, kind, key_hash, key_prefix, paired_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO devices (id, restaurant_id, name, kind, key_hash, key_prefix, paired_by, robot_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertDeviceParams struct {
@@ -54,6 +54,7 @@ type InsertDeviceParams struct {
 	KeyHash      []byte
 	KeyPrefix    string
 	PairedBy     *uuid.UUID
+	RobotID      *uuid.UUID
 }
 
 func (q *Queries) InsertDevice(ctx context.Context, arg InsertDeviceParams) error {
@@ -65,6 +66,7 @@ func (q *Queries) InsertDevice(ctx context.Context, arg InsertDeviceParams) erro
 		arg.KeyHash,
 		arg.KeyPrefix,
 		arg.PairedBy,
+		arg.RobotID,
 	)
 	return err
 }
@@ -135,6 +137,38 @@ func (q *Queries) RevokeDevice(ctx context.Context, arg RevokeDeviceParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const revokeRobotDevices = `-- name: RevokeRobotDevices :many
+UPDATE devices SET revoked_at = now()
+WHERE restaurant_id = $1 AND robot_id = $2 AND kind = $3 AND revoked_at IS NULL
+RETURNING id
+`
+
+type RevokeRobotDevicesParams struct {
+	RestaurantID uuid.UUID
+	RobotID      *uuid.UUID
+	Kind         string
+}
+
+func (q *Queries) RevokeRobotDevices(ctx context.Context, arg RevokeRobotDevicesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, revokeRobotDevices, arg.RestaurantID, arg.RobotID, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchDevice = `-- name: TouchDevice :exec

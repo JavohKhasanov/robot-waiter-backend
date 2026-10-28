@@ -1,6 +1,11 @@
 -- name: InsertDevice :exec
-INSERT INTO devices (id, restaurant_id, name, kind, key_hash, key_prefix, paired_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO devices (id, restaurant_id, name, kind, key_hash, key_prefix, paired_by, robot_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: RevokeRobotDevices :many
+UPDATE devices SET revoked_at = now()
+WHERE restaurant_id = $1 AND robot_id = $2 AND kind = $3 AND revoked_at IS NULL
+RETURNING id;
 
 -- name: GetActiveDeviceByKeyHash :one
 SELECT id, restaurant_id, name, kind, robot_id, last_seen_at
