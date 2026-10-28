@@ -1,0 +1,144 @@
+# Deploying to a shared server
+
+This guide covers one server that also hosts other projects, with an HTTPS
+proxy already in front of it. The same images run on a computer inside a
+restaurant: use `compose.yaml` with the `app` profile, and the robots
+switch to the `autoxing_local` driver.
+
+```
+Internet ─► proxy with TLS (pos-caddy-1) ─► 172.17.0.1:3030  web: Caddy, the frontend, /api, /media
+                                                              └─► server ─► postgres (no published port)
+Robots: our app on each robot dials wss://<subdomain>/api/v1/robot-link
+```
+
+Only port **3030** is published, and only on the Docker bridge, so the
+internet reaches it only through the proxy. The other projects on the
+server use ports 3000, 8081, 8083, 8085, 3010–3013, 8090, 3020 and 8095.
+Before the first start, check that 3030 is free:
+
+```bash
+ss -ltn | grep ':3030\b'   # must print nothing
+```
+
+## 1. Prepare the server (once)
+
+```bash
+docker --version && docker compose version   # compose 2.17 or newer (dockerfile_inline)
+mkdir -p /opt/robot-waiter && cd /opt/robot-waiter
+```
+
+The repos are private. Give the server a read-only deploy key for each
+repo:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/rw_backend -N ""
+ssh-keygen -t ed25519 -f ~/.ssh/rw_frontend -N ""
+cat >> ~/.ssh/config <<'EOF'
+Host github-rw-backend
+  HostName github.com
+  IdentityFile ~/.ssh/rw_backend
+Host github-rw-frontend
+  HostName github.com
+  IdentityFile ~/.ssh/rw_frontend
+EOF
+```
+
+Add each `.pub` file under GitHub → the repo → Settings → Deploy keys, as
+read-only. Then clone both repos side by side:
+
+```bash
+git clone -b feat/slice-1 git@github-rw-backend:JavohKhasanov/robot-waiter-backend.git
+git clone -b feat/slice-1 git@github-rw-frontend:JavohKhasanov/robot-waiter-frontend.git
+```
+
+## 2. Create `.env`
+
+```bash
+cd /opt/robot-waiter/robot-waiter-backend
+cp deploy/env.prod.example .env
+openssl rand -base64 48 | tr -d '\n/+='; echo   # run once per secret, paste each into .env
+nano .env
+chmod 600 .env
+```
+
+`POSTGRES_PASSWORD` and `JWT_SECRET` are required. Set `DEMO_PASSWORD` only
+for a demo.
+
+## 3. Start
+
+```bash
+./deploy/deploy.sh
+```
+
+The script pulls both repos, builds the images and starts everything. It
+then waits until `/api/health` answers. Run the same command for every
+update. The database schema migrates on each start.
+
+## 4. Point the subdomain at it
+
+1. Create a DNS A record for the subdomain pointing at the server's IP.
+2. Add a block for it to the Caddyfile of the proxy container. Caddy gets
+   the certificate itself:
+
+   ```
+   robot.example.uz {
+   	reverse_proxy 172.17.0.1:3030
+   }
+   ```
+
+3. Find the Caddyfile and reload the proxy:
+
+   ```bash
+   docker inspect pos-caddy-1 --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{println}}{{end}}'
+   docker exec pos-caddy-1 caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+4. If the POS repo keeps that Caddyfile, add the block there too. Otherwise
+   the next POS deploy removes it.
+
+Dish photos are uploaded up to 12 MB. If the proxy limits request bodies,
+add `request_body { max_size 16MB }` to the block.
+
+## 5. Demo data and a simulated robot (optional)
+
+To fill a demo with data and a simulated robot:
+
+```bash
+dc() { docker compose -f compose.prod.yaml "$@"; }
+dc exec -e DEMO_PASSWORD server /app/seed -reset -data /app/data/demo.json -images /app/data/images
+dc --profile sim up -d
+dc exec server /app/rwctl robot add -name Sim -addr sim:8090 -serial ""
+dc exec server /app/rwctl robot route -name Sim -kitchen B -home "Charging pile 1046I"
+for tp in 1:A 2:C 3:D 4:S; do dc exec server /app/rwctl robot table -name Sim -table ${tp%%:*} -point ${tp##*:}; done
+dc exec server /app/rwctl robot remove -name "Demo robot"
+```
+
+The seed's dish photos are stock images. A real restaurant must replace
+them.
+
+## 6. A real restaurant
+
+- **Staff accounts:** create them with `dc exec server /app/rwctl user add …`
+  (see the README). Leave `DEMO_PASSWORD` empty.
+- **Robots:** in the admin panel → Robots, add each robot with the driver
+  "through the robot's app".
+  1. Press **Pairing code**.
+  2. On the robot, open the screen app's settings (five taps in the
+     top-left corner) → Robot link, and enter the code.
+  3. Then **Read map**, and set the kitchen and home points.
+- **Robot screens:** set the app's server address to
+  `https://<subdomain>` and pair as usual.
+
+## 7. Backups
+
+Every night at 03:30 Tashkent time, the database and the photos are saved
+into `./var/backups`, kept for 30 days. Copy that folder off the server
+too. To back up now, or to restore:
+
+```bash
+dc run --rm backup now
+dc stop server
+dc run --rm backup restore db-YYYYMMDD-HHMMSS.dump
+dc run --rm backup restore-media media-YYYYMMDD-HHMMSS.tar.gz   # if photos too
+dc start server
+```

@@ -185,6 +185,15 @@ the emergency stop, or whose position is lost, is not sent anywhere:
 dispatch and errands answer `409 robot_fault`, and a trip already out
 waits for the fault to clear without spending attempts.
 
+## Deploying
+
+A server that hosts other projects behind its own HTTPS proxy runs
+`compose.prod.yaml`. Only the web entry point is published, on the Docker
+bridge (`172.17.0.1:3030`). The robots reach the server through their app
+(see "Robots outside the LAN"). The steps are in
+[deploy/DEPLOY.md](deploy/DEPLOY.md), and `./deploy/deploy.sh` is both the
+first start and every update.
+
 ## Backups
 
 The `backup` service (profiles `app` and `demo`) dumps the database and

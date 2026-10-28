@@ -86,6 +86,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # The server mounts the photo volume first, so a new volume takes its
+      # nonroot owner from the server's image instead of root's empty dir.
+      server:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

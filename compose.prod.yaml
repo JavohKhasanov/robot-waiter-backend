@@ -1,0 +1,114 @@
+# Production on a server shared with other projects, behind its TLS proxy:
+# only the web entry point is published, on the Docker bridge, and the
+# proxy in front adds HTTPS. See deploy/DEPLOY.md.
+#
+#   docker compose -f compose.prod.yaml up -d --build
+#   docker compose -f compose.prod.yaml --profile sim up -d    # + simulated robot
+name: robot-waiter
+
+x-db: &db postgres://robot_waiter:${POSTGRES_PASSWORD}@postgres:5432/robot_waiter?sslmode=disable
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: robot_waiter
+      POSTGRES_USER: robot_waiter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U robot_waiter -d robot_waiter"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    image: arigaio/atlas:1.3.0
+    command: ["migrate", "apply", "--dir", "file:///migrations", "--url", *db]
+    volumes:
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  server:
+    build: .
+    environment:
+      DATABASE_URL: *db
+      HTTP_ADDR: ":8080"
+      MEDIA_DIR: /var/lib/robot-waiter/media
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      LOG_FORMAT: json
+      # Caddy (web) is the only way in, and the page is served over HTTPS.
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: "true"
+    expose:
+      - "8080"
+    volumes:
+      - media:/var/lib/robot-waiter/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # The built frontend, the API and the robot link on one origin.
+  web:
+    build:
+      context: ${FRONTEND_DIR:-../robot-waiter-frontend}
+      dockerfile_inline: |
+        FROM node:22-alpine AS build
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci
+        COPY . .
+        RUN npm run build
+        FROM caddy:2.10-alpine
+        COPY --from=build /app/dist /srv
+    environment:
+      # The shared server's proxy reaches us from the Docker bridge.
+      TRUSTED_PROXIES: private_ranges
+    ports:
+      - "${WEB_BIND:-172.17.0.1}:${WEB_PORT:-3030}:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  # Nightly database and photo backups, kept 30 days (TZ 11.2).
+  backup:
+    image: postgres:16-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    command: ["daily"]
+    environment:
+      DATABASE_URL: *db
+      BACKUP_AT: ${BACKUP_AT:-03:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      TZ: ${BACKUP_TZ:-UTC-5} # Tashkent
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./var/backups}:/backups
+      - media:/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # The server mounts the photo volume first, so a new volume takes its
+      # nonroot owner from the server's image instead of root's empty dir.
+      server:
+        condition: service_started
+    restart: unless-stopped
+
+  # The simulated robot, for a demo without one (profile "sim").
+  sim:
+    profiles: ["sim"]
+    build: .
+    entrypoint: ["/app/axsim", "-listen", ":8090"]
+    expose:
+      - "8090"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  media:

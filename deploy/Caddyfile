@@ -7,6 +7,12 @@
 {
 	auto_https off
 	admin off
+	# Behind another proxy (a shared server's TLS front, see DEPLOY.md) keep
+	# the guest's address and https from its X-Forwarded-* headers. On a
+	# LAN install nothing is in front, so nothing is trusted.
+	servers {
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+	}
 }
 
 :80 {
