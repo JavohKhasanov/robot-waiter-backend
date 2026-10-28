@@ -5,12 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/auth"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/calls"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/dbtest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot/fake"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
 
@@ -158,5 +161,38 @@ func TestStaffSendRobotToTable(t *testing.T) {
 	}
 	if c = f.call(cs, c); c.Status != calls.Cancelled {
 		t.Fatalf("sending it elsewhere ends the call: %+v", c)
+	}
+}
+
+// TestOneRobotPerTable: while one robot's trip still goes to table 3, a
+// second robot is not given a trip to table 3; another table is fine.
+func TestOneRobotPerTable(t *testing.T) {
+	f := setup(t)
+	second := uuid.New()
+	err := f.store.InTx(f.ctx, func(q *dbq.Queries) error {
+		if _, err := q.UpsertRobot(f.ctx, dbq.UpsertRobotParams{ID: second, RestaurantID: f.RestaurantID, Name: "Mars", Driver: robots.DriverFake, Trays: 4}); err != nil {
+			return err
+		}
+		for _, p := range fake.DemoPoints(14) {
+			if err := q.InsertRobotPoint(f.ctx, dbq.InsertRobotPointParams{
+				RobotID: second, PointID: p.ID, Name: p.Name, Kind: string(p.Kind), MapID: p.MapID, X: p.Pose.X, Y: p.Pose.Y, Yaw: p.Pose.Yaw,
+			}); err != nil {
+				return err
+			}
+		}
+		kitchen, home := fake.KitchenPointID, fake.ChargerPointID
+		return q.SetRobotRoutePoints(f.ctx, dbq.SetRobotRoutePointsParams{RestaurantID: f.RestaurantID, ID: second, KitchenPointID: &kitchen, HomePointID: &home})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b, c := f.readyOrder(3), f.readyOrder(3), f.readyOrder(5)
+	if _, err := f.svc.Create(f.ctx, f.r, f.robot.ID, []trips.Assignment{{OrderID: a.ID, Tray: 1}}, cook); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Create(f.ctx, f.r, second, []trips.Assignment{{OrderID: b.ID, Tray: 1}}, cook)
+	wantCode(t, err, "table_has_trip")
+	if _, err := f.svc.Create(f.ctx, f.r, second, []trips.Assignment{{OrderID: c.ID, Tray: 1}}, cook); err != nil {
+		t.Fatalf("another table: %v", err)
 	}
 }

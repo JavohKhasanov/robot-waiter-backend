@@ -160,6 +160,7 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 		}
 		var plans []*stopPlan
 		byTable := map[uuid.UUID]*stopPlan{}
+		tableNumber := map[uuid.UUID]int{}
 		orderStop := map[uuid.UUID]*stopPlan{}
 		problems := map[string]string{}
 		for i, a := range as {
@@ -186,6 +187,7 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 				sp = &stopPlan{tableID: o.TableID, point: p}
 				byTable[o.TableID] = sp
 				plans = append(plans, sp)
+				tableNumber[o.TableID] = int(o.TableNumber)
 			}
 			orderStop[a.OrderID] = sp
 		}
@@ -193,6 +195,17 @@ func (s *Service) Create(ctx context.Context, r restaurant.Restaurant, robotID u
 			e := apperr.Validation(problems)
 			e.Code = "orders_not_loadable"
 			return e
+		}
+		// One robot per table at a time: a table another trip still goes to
+		// waits for that trip, rather than two robots meeting at it.
+		active, err := q.ListHallStops(ctx, r.ID)
+		if err != nil {
+			return fmt.Errorf("trips: active stops: %w", err)
+		}
+		for _, st := range active {
+			if _, ours := byTable[st.TableID]; ours {
+				return apperr.Conflict("table_has_trip", fmt.Sprintf("%s is already going to table %d", st.RobotName, tableNumber[st.TableID]))
+			}
 		}
 
 		if err := q.InsertTrip(ctx, dbq.InsertTripParams{ID: id, RestaurantID: r.ID, RobotID: rb.ID, CreatedBy: actor.ID}); err != nil {
