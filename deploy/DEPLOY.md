@@ -160,11 +160,22 @@ keep two deploys from overlapping.
 
 Before the first deploy:
 
-1. Add these secrets to **both** repos (Settings → Secrets and variables →
-   Actions): `SERVER_HOST` (167.86.111.119), `SERVER_USER`,
-   `SERVER_SSH_KEY` (a private key whose public half is in that user's
-   `~/.ssh/authorized_keys`) and, if needed, `SERVER_PORT`.
-2. Do the first start by hand (sections 1–4). The workflow only updates an
+1. On the server, make a key for GitHub Actions. Restrict it so that it
+   can only run the deploy, nothing else:
+
+   ```bash
+   ssh-keygen -t ed25519 -f ~/.ssh/gha_robot_waiter -N "" -C gha-robot-waiter
+   echo "command=\"cd /opt/robot-waiter/robot-waiter-backend && ./deploy/deploy.sh\",no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty $(cat ~/.ssh/gha_robot_waiter.pub)" >> ~/.ssh/authorized_keys
+   cat ~/.ssh/gha_robot_waiter   # the private key, for SERVER_SSH_KEY
+   ```
+
+2. Add these secrets to **both** repos (Settings → Secrets and variables →
+   Actions):
+   - `SERVER_HOST`: 167.86.111.119
+   - `SERVER_USER`: the server user, such as `root`
+   - `SERVER_SSH_KEY`: the private key, including the BEGIN and END lines
+   - `SERVER_PORT`: only if SSH is not on port 22
+3. Do the first start by hand (sections 1–4). The workflow only updates an
    installation that already exists.
 
 Day to day, work goes on a `feat/...` branch. Merging it into `main`
