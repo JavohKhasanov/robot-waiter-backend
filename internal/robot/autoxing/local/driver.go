@@ -27,6 +27,12 @@ func NewDriver(addr string) (*Driver, error) {
 	return &Driver{c: c, Accuracy: 0.5}, nil
 }
 
+// NewDriverVia drives a robot whose API is reached over t; label is shown
+// where the LAN address would be.
+func NewDriverVia(t Transport, label string) *Driver {
+	return &Driver{c: Via(t, label), Accuracy: 0.5}
+}
+
 func (d *Driver) Client() *Client { return d.c }
 
 func (d *Driver) Status(ctx context.Context) (robot.Status, error) {

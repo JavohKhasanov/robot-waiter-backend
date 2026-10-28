@@ -1,12 +1,16 @@
 package trips_test
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/dbq"
@@ -16,6 +20,8 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot/autoxing/sim"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot/fake"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robotlink"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robotlink/linktest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/trips"
 )
@@ -111,19 +117,84 @@ func TestRobotFaultHoldsTrip(t *testing.T) {
 // recorded on its charger, moves over HTTP and state over WebSocket.
 func TestTripOverLANWithRecordedRobot(t *testing.T) {
 	f := setup(t)
-	tr0, err := sim.LoadTrace(sim.DefaultTrace)
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv := httptest.NewServer(sim.New(sim.Config{Trace: tr0, Clock: f.clock}).Handler())
-	t.Cleanup(srv.Close)
+	api := f.simulatedRobot()
+	f.tripWithRecordedRobot(robots.DriverAutoxingLocal, &api)
+}
 
-	id, addr := uuid.New(), srv.URL
+// TestTripThroughRobotLink runs the same trip with the server outside the
+// restaurant: the robot's app dials in and relays the LAN API.
+func TestTripThroughRobotLink(t *testing.T) {
+	f := setup(t)
+	api := f.simulatedRobot()
+
+	hub := robotlink.NewHub(f.clock, slog.New(slog.DiscardHandler))
+	f.robots.Links = hub
+	id := uuid.New()
+	linkSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err == nil {
+			_ = hub.Serve(r.Context(), id, conn, nil)
+		}
+	}))
+	t.Cleanup(linkSrv.Close)
+	ctx, cancel := context.WithCancel(f.ctx)
+	t.Cleanup(cancel)
+	go func() { _ = linktest.Run(ctx, "ws"+strings.TrimPrefix(linkSrv.URL, "http"), "key", api) }()
+	for i := 0; ; i++ {
+		if _, ok := hub.Link(id); ok {
+			break
+		}
+		if i == 200 {
+			t.Fatal("the robot's app never connected")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	f.tripWithRecordedRobotID(id, robots.DriverAutoxingLink, nil)
+
+	cancel() // the app goes away: the robot is offline, not broken
+	for i := 0; ; i++ {
+		if _, ok := hub.Link(id); !ok {
+			break
+		}
+		if i == 200 {
+			t.Fatal("the link outlived its app")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	f.clock.Advance(6 * time.Second) // past the status cache
+	if st := f.robots.Status(f.ctx, f.robot); st.Online {
+		t.Fatalf("robot without its app should be offline: %+v", st)
+	}
+}
+
+// simulatedRobot serves the demo robot's API and returns its address.
+func (f *fixture) simulatedRobot() string {
+	f.t.Helper()
+	tr, err := sim.LoadTrace(sim.DefaultTrace)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	srv := httptest.NewServer(sim.New(sim.Config{Trace: tr, Clock: f.clock}).Handler())
+	f.t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func (f *fixture) tripWithRecordedRobot(driver string, addr *string) {
+	f.tripWithRecordedRobotID(uuid.New(), driver, addr)
+}
+
+// tripWithRecordedRobotID registers the robot, maps tables 3, 5 and 7 to
+// points of its Floor1 map and delivers two orders in one trip.
+func (f *fixture) tripWithRecordedRobotID(id uuid.UUID, driver string, addr *string) {
+	t := f.t
+	t.Helper()
 	if _, err := f.store.Q().UpsertRobot(f.ctx, dbq.UpsertRobotParams{
-		ID: id, RestaurantID: f.RestaurantID, Name: "Mars", Driver: robots.DriverAutoxingLocal, Address: &addr, Trays: 4,
+		ID: id, RestaurantID: f.RestaurantID, Name: "Mars", Driver: driver, Address: addr, Trays: 4,
 	}); err != nil {
 		t.Fatal(err)
 	}
+	var err error
 	if f.robot, err = f.robots.Get(f.ctx, f.RestaurantID, id); err != nil {
 		t.Fatal(err)
 	}

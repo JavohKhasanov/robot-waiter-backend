@@ -20,6 +20,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/clock"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robotlink"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
@@ -32,6 +33,7 @@ type Handler struct {
 	Tables      *tables.Service
 	Staff       *staff.Service
 	Robots      *robots.Service
+	Links       *robotlink.Service // nil: robots are only reached on the LAN
 	Devices     *devices.Service
 	Orders      *orders.Service
 	Trips       *trips.Service
@@ -63,6 +65,7 @@ func (h *Handler) Register(g *echo.Group) {
 	g.PUT("/robots/:id", h.updateRobot, adminOnly)
 	g.POST("/robots/:id/sync", h.syncRobot, adminOnly)
 	g.POST("/robots/:id/test", h.testRobot, adminOnly)
+	g.POST("/robots/:id/link-code", h.linkCode, adminOnly)
 
 	g.GET("/users", h.listUsers, adminOnly)
 	g.POST("/users", h.createUser, adminOnly)

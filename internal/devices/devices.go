@@ -23,8 +23,11 @@ import (
 
 const (
 	KindGuestScreen = "guest_screen"
-	keyPrefix       = "rwd_"
-	maxNameLen      = 80
+	// KindRobotLink is our app on a robot relaying its LAN API to the
+	// server (package robotlink). Its key opens only that link.
+	KindRobotLink = "robot_link"
+	keyPrefix     = "rwd_"
+	maxNameLen    = 80
 	// last_seen_at is a hint for the admin list; do not write it per request.
 	touchEvery = time.Minute
 )
@@ -93,6 +96,21 @@ func (s *Service) Pair(ctx context.Context, restaurantID uuid.UUID, cr auth.Cred
 
 // Authenticate resolves a device key from a guest request.
 func (s *Service) Authenticate(ctx context.Context, key string) (auth.Device, error) {
+	return s.lookup(ctx, key, KindGuestScreen)
+}
+
+// AuthenticateLink resolves the key a robot's app dials in with.
+func (s *Service) AuthenticateLink(ctx context.Context, key string) (auth.Device, error) {
+	d, err := s.lookup(ctx, key, KindRobotLink)
+	if err == nil && d.RobotID == nil {
+		err = apperr.Unauthorized("device_unauthorized", "this robot is not linked")
+	}
+	return d, err
+}
+
+// lookup accepts a key only for its own kind: a robot link's key does not
+// open the guest API, nor a screen's the link.
+func (s *Service) lookup(ctx context.Context, key, kind string) (auth.Device, error) {
 	if !strings.HasPrefix(key, keyPrefix) {
 		return auth.Device{}, apperr.Unauthorized("device_unauthorized", "this screen is not paired")
 	}
@@ -103,12 +121,52 @@ func (s *Service) Authenticate(ctx context.Context, key string) (auth.Device, er
 	if err != nil {
 		return auth.Device{}, fmt.Errorf("devices: lookup: %w", err)
 	}
+	if d.Kind != kind {
+		return auth.Device{}, apperr.Unauthorized("device_unauthorized", "this screen is not paired")
+	}
 	if d.LastSeenAt == nil || s.clock.Now().Sub(*d.LastSeenAt) > touchEvery {
 		if err := s.store.Q().TouchDevice(ctx, d.ID); err != nil {
 			return auth.Device{}, fmt.Errorf("devices: touch: %w", err)
 		}
 	}
 	return auth.Device{ID: d.ID, RestaurantID: d.RestaurantID, Name: d.Name, RobotID: d.RobotID}, nil
+}
+
+// PairRobotLink issues the key for a robot's app. A robot has one link:
+// pairing again revokes the previous key. issuedBy is the administrator
+// who handed out the pairing code.
+func (s *Service) PairRobotLink(ctx context.Context, restaurantID, robotID uuid.UUID, name string, issuedBy *uuid.UUID, ip string) (Paired, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > maxNameLen {
+		name = "Robot app"
+	}
+	key, hash, err := auth.NewSecret(keyPrefix)
+	if err != nil {
+		return Paired{}, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Paired{}, fmt.Errorf("devices: new id: %w", err)
+	}
+	err = s.store.InTx(ctx, func(q *dbq.Queries) error {
+		if _, err := q.RevokeRobotDevices(ctx, dbq.RevokeRobotDevicesParams{RestaurantID: restaurantID, RobotID: &robotID, Kind: KindRobotLink}); err != nil {
+			return fmt.Errorf("devices: revoke old link: %w", err)
+		}
+		if err := q.InsertDevice(ctx, dbq.InsertDeviceParams{
+			ID: id, RestaurantID: restaurantID, Name: name, Kind: KindRobotLink,
+			KeyHash: hash, KeyPrefix: key[:len(keyPrefix)+6], PairedBy: issuedBy, RobotID: &robotID,
+		}); err != nil {
+			return fmt.Errorf("devices: insert link: %w", err)
+		}
+		return audit.Record(ctx, q, audit.Entry{
+			RestaurantID: restaurantID, UserID: issuedBy, DeviceID: &id, Action: audit.RobotLinkPaired,
+			ObjectType: "robot", ObjectID: robotID.String(), New: map[string]string{"name": name}, IP: ip,
+		})
+	})
+	if err != nil {
+		return Paired{}, err
+	}
+	return Paired{Device: auth.Device{ID: id, RestaurantID: restaurantID, Name: name, RobotID: &robotID}, Key: key}, nil
 }
 
 // MountOnRobot records which robot a screen is mounted on; delivery

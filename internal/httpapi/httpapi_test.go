@@ -23,6 +23,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/linkapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
@@ -33,6 +34,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robotlink"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
@@ -72,8 +74,14 @@ func newAPI(t *testing.T) *api {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
+	robotsSvc := robots.NewService(store, clk)
+	linkHub := robotlink.NewHub(clk, log)
+	linkHub.CheckEvery = 50 * time.Millisecond
+	robotsSvc.Links = linkHub
+	links := robotlink.NewService(store, linkHub, devSvc, clk)
+
 	mediaDir := t.TempDir()
-	e := httpx.New(log, httpx.Options{RequestTimeout: 10 * time.Second, NoTimeoutPrefixes: []string{"/api/v1/ws"}})
+	e := httpx.New(log, httpx.Options{RequestTimeout: 10 * time.Second, NoTimeoutPrefixes: []string{"/api/v1/ws", "/api/v1/robot-link"}})
 	httpapi.Register(e, httpapi.Deps{
 		DB: store, MediaDir: mediaDir, StaffAuth: authSvc, DeviceAuth: devSvc,
 		Auth:    &authapi.Handler{Auth: authSvc, Devices: devSvc, Restaurants: restaurants, CookieSecure: "auto"},
@@ -81,10 +89,11 @@ func newAPI(t *testing.T) *api {
 		Kitchen: &kitchen.Handler{Restaurants: restaurants, Orders: ordersSvc, Clock: clk},
 		Admin: &admin.Handler{
 			Restaurants: restaurants, Menu: menuSvc, Tables: tablesSvc, Staff: staff.NewService(store),
-			Robots: robots.NewService(store, clk), Devices: devSvc, MediaDir: mediaDir,
+			Robots: robotsSvc, Links: links, Devices: devSvc, MediaDir: mediaDir,
 			Orders: ordersSvc, Reports: reports.NewService(store), Journal: journal.NewService(store), Clock: clk,
-			Trips: trips.NewService(store, ordersSvc, robots.NewService(store, clk), restaurants, clk),
+			Trips: trips.NewService(store, ordersSvc, robotsSvc, restaurants, clk),
 		},
+		Link: &linkapi.Handler{Links: links, Auth: devSvc, AppCtx: ctx, Log: log},
 		WS: realtime.NewHub(log).Handler(ctx, realtime.HandlerOptions{Authorize: httpapi.WSAuthorizer(authSvc, devSvc)}),
 	})
 	srv := httptest.NewServer(e)

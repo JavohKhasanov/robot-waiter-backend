@@ -56,8 +56,8 @@ func (s *Service) ListAll(ctx context.Context, restaurantID uuid.UUID) ([]Robot,
 // not read here: the robot may not be reachable yet (see Sync).
 func (s *Service) Add(ctx context.Context, by audit.By, in AddInput) (Robot, error) {
 	in.Name, in.Address, in.Serial = strings.TrimSpace(in.Name), strings.TrimSpace(in.Address), strings.TrimSpace(in.Serial)
-	if in.Driver == DriverFake {
-		in.Address = "" // a simulated robot has no address
+	if in.Driver == DriverFake || in.Driver == DriverAutoxingLink {
+		in.Address = "" // simulated, or reached through its own app
 	}
 	problems := checkRobot(in.Name, in.Address, in.Trays)
 	switch in.Driver {
@@ -65,9 +65,9 @@ func (s *Service) Add(ctx context.Context, by audit.By, in AddInput) (Robot, err
 		if in.Address == "" {
 			problems["address"] = "the robot's LAN address, e.g. 192.168.100.192"
 		}
-	case DriverFake:
+	case DriverFake, DriverAutoxingLink:
 	default:
-		problems["driver"] = "autoxing_local or fake"
+		problems["driver"] = "autoxing_local, autoxing_link or fake"
 	}
 	if len(problems) > 0 {
 		return Robot{}, apperr.Validation(problems)
@@ -103,7 +103,7 @@ func (s *Service) Update(ctx context.Context, by audit.By, id uuid.UUID, in Upda
 		if err != nil {
 			return fmt.Errorf("robots: get: %w", err)
 		}
-		if prev.Driver == DriverFake {
+		if prev.Driver == DriverFake || prev.Driver == DriverAutoxingLink {
 			in.Address = ""
 		}
 		problems := checkRobot(in.Name, in.Address, in.Trays)

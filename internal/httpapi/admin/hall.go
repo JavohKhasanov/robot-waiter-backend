@@ -16,6 +16,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/httpio"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/view"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/i18n"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/platform/apperr"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
@@ -115,6 +116,15 @@ type robotDTO struct {
 	HomePointID    string          `json:"home_point_id"`
 	Active         bool            `json:"active"`
 	Points         []robotPointDTO `json:"points"`
+	// Link is set for a robot reached through its app while the app is connected.
+	Link *linkDTO `json:"link"`
+}
+
+type linkDTO struct {
+	App    string    `json:"app"`
+	Device string    `json:"device"`
+	API    string    `json:"api"`
+	Since  time.Time `json:"since"`
 }
 
 type robotPointDTO struct {
@@ -254,7 +264,34 @@ func (h *Handler) robotDTO(ctx context.Context, r robots.Robot, st robotStatus) 
 		dto.Points = append(dto.Points, robotPointDTO{ID: p.ID, Name: p.Name, Kind: string(p.Kind)})
 	}
 	sortPoints(dto.Points)
+	if r.Driver == robots.DriverAutoxingLink && h.Links != nil {
+		if l, ok := h.Links.Hub.Link(r.ID); ok {
+			dto.Link = &linkDTO{App: l.App, Device: l.Device, API: l.API, Since: l.Since}
+		}
+	}
 	return dto, nil
+}
+
+type linkCodeDTO struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// linkCode hands out a code to type on the robot's screen, pairing its
+// app with this server.
+func (h *Handler) linkCode(c *echo.Context) error {
+	r, err := h.findRobot(c)
+	if err != nil {
+		return err
+	}
+	if h.Links == nil {
+		return apperr.Conflict("links_disabled", "robot links are not set up on this server")
+	}
+	code, err := h.Links.IssueCode(c.Request().Context(), by(c), r)
+	if err != nil {
+		return err
+	}
+	return c.JSON(http.StatusOK, linkCodeDTO{Code: code.Code, ExpiresAt: code.Expires})
 }
 
 // --- staff --------------------------------------------------------------

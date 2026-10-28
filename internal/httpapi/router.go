@@ -12,6 +12,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authmw"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/linkapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/media"
 )
 
@@ -26,6 +27,7 @@ type Deps struct {
 	Guest      *guest.Handler
 	Kitchen    *kitchen.Handler
 	Admin      *admin.Handler
+	Link       *linkapi.Handler
 	WS         echo.HandlerFunc
 }
 
@@ -43,6 +45,10 @@ func Register(e *echo.Echo, d Deps) {
 		d.Admin.RegisterUploads(e.Group("/api/v1/admin", middleware.BodyLimit(media.MaxUploadBytes+64<<10), authmw.Staff(d.StaffAuth, auth.RoleAdmin)))
 	}
 	v1.GET("/ws", d.WS)
+	// A robot's own app: pairs with a code, then keeps its link open.
+	if d.Link != nil {
+		d.Link.Register(v1.Group("/robot-link"))
+	}
 
 	e.Static(media.URLPrefix, d.MediaDir, cacheFor("public, max-age=3600"))
 }

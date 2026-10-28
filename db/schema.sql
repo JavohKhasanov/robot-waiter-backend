@@ -186,8 +186,8 @@ CREATE TABLE robots (
   id               uuid PRIMARY KEY,
   restaurant_id    uuid NOT NULL REFERENCES restaurants (id),
   name             text NOT NULL,
-  driver           text NOT NULL CHECK (driver IN ('fake', 'autoxing_local')),
-  address          text,                        -- LAN address for autoxing_local
+  driver           text NOT NULL CHECK (driver IN ('fake', 'autoxing_local', 'autoxing_link')),
+  address          text,                        -- LAN address for autoxing_local; autoxing_link reaches the robot through its own app
   serial           text,                        -- vendor serial (cloud robotId)
   trays            int NOT NULL DEFAULT 4 CHECK (trays BETWEEN 1 AND 8),
   map_id           text,                        -- map the points were synced from
@@ -221,7 +221,7 @@ CREATE TABLE devices (
   id            uuid PRIMARY KEY,
   restaurant_id uuid NOT NULL REFERENCES restaurants (id),
   name          text NOT NULL,
-  kind          text NOT NULL CHECK (kind IN ('guest_screen', 'carpad_page')), -- carpad_page: our page inside CarPad (TZ 5.1.4)
+  kind          text NOT NULL CHECK (kind IN ('guest_screen', 'robot_link')), -- robot_link: our app on the robot relaying its LAN API
   key_hash      bytea NOT NULL UNIQUE,          -- sha256 of the key
   key_prefix    text NOT NULL,                  -- first characters, to recognise a key in lists
   paired_by     uuid REFERENCES users (id),

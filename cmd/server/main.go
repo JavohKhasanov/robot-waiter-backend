@@ -20,6 +20,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/authapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/guest"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/kitchen"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/httpapi/linkapi"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/journal"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/menu"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/orders"
@@ -30,6 +31,7 @@ import (
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/realtime"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/reports"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/restaurant"
+	"github.com/JavohKhasanov/robot-waiter-backend/internal/robotlink"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robots"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/staff"
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/tables"
@@ -75,6 +77,10 @@ func run() error {
 	authSvc := auth.NewService(store, tokens, clk, cfg.RefreshTTL, auth.NewLimiter(5, 15*time.Minute))
 	devicesSvc := devices.NewService(store, authSvc, clk)
 	robotsSvc := robots.NewService(store, clk)
+	// Robots the server cannot reach on a LAN dial in through their app.
+	linkHub := robotlink.NewHub(clk, log)
+	robotsSvc.Links = linkHub
+	links := robotlink.NewService(store, linkHub, devicesSvc, clk)
 	tripsSvc := trips.NewService(store, ordersSvc, robotsSvc, restaurants, clk)
 
 	// Committed domain events -> realtime push. The relay, the robot
@@ -89,7 +95,7 @@ func run() error {
 	e := httpx.New(log, httpx.Options{
 		CORSOrigins:       cfg.CORSOrigins,
 		RequestTimeout:    cfg.RequestTimeout,
-		NoTimeoutPrefixes: []string{"/api/v1/ws"},
+		NoTimeoutPrefixes: []string{"/api/v1/ws", "/api/v1/robot-link"},
 		TrustProxy:        cfg.TrustProxy,
 		// Server errors also go to the admin's error journal.
 		OnServerError: func(r *http.Request, err error) {
@@ -144,6 +150,7 @@ func run() error {
 			Tables:      tablesSvc,
 			Staff:       staff.NewService(store),
 			Robots:      robotsSvc,
+			Links:       links,
 			Devices:     devicesSvc,
 			Orders:      ordersSvc,
 			Trips:       tripsSvc,
@@ -152,6 +159,7 @@ func run() error {
 			Clock:       clk,
 			MediaDir:    cfg.MediaDir,
 		},
+		Link: &linkapi.Handler{Links: links, Auth: devicesSvc, AppCtx: gctx, Log: log},
 	})
 
 	g.Go(func() error { return relay.Run(gctx) })

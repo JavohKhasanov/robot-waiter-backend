@@ -28,6 +28,9 @@ import (
 const (
 	DriverFake          = "fake"
 	DriverAutoxingLocal = "autoxing_local"
+	// DriverAutoxingLink reaches the robot through our app on it, for a
+	// server outside the restaurant (package robotlink).
+	DriverAutoxingLink = "autoxing_link"
 
 	statusTTL     = 5 * time.Second
 	statusTimeout = 6 * time.Second
@@ -47,9 +50,16 @@ type Robot struct {
 	Active         bool
 }
 
+// Linker carries the API of robots driven through their own app.
+type Linker interface {
+	Transport(robotID uuid.UUID) local.Transport
+}
+
 type Service struct {
 	store *db.Store
 	clock clock.Clock
+	// Links reaches autoxing_link robots; set once at startup.
+	Links Linker
 
 	mu      sync.Mutex
 	drivers map[uuid.UUID]robot.Driver
@@ -103,6 +113,11 @@ func (s *Service) Driver(r Robot) (robot.Driver, error) {
 			return nil, fmt.Errorf("robots: %s has no address", r.Name)
 		}
 		d, err = local.NewDriver(r.Address)
+	case DriverAutoxingLink:
+		if s.Links == nil {
+			return nil, errors.New("robots: robot links are not set up")
+		}
+		d = local.NewDriverVia(s.Links.Transport(r.ID), "via the robot's app")
 	default:
 		err = fmt.Errorf("robots: unknown driver %q", r.Driver)
 	}

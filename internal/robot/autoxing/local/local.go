@@ -6,19 +6,15 @@
 package local
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/coder/websocket"
 
 	"github.com/JavohKhasanov/robot-waiter-backend/internal/robot"
 )
@@ -31,8 +27,8 @@ const (
 )
 
 type Client struct {
-	base string // http://host:port
-	http *http.Client
+	t    Transport
+	base string // where the API is reached, for display
 }
 
 // New accepts "192.168.100.192", "192.168.100.192:8090" or a full URL.
@@ -51,8 +47,14 @@ func New(addr string) (*Client, error) {
 	if u.Port() == "" {
 		u.Host += ":" + defaultPort
 	}
-	return &Client{base: u.Scheme + "://" + u.Host, http: &http.Client{Timeout: requestTimeout}}, nil
+	base := u.Scheme + "://" + u.Host
+	return &Client{t: &lan{base: base, http: &http.Client{Timeout: requestTimeout}}, base: base}, nil
 }
+
+// Via talks to the robot's API over another transport, such as the
+// robot's own app relaying it to a server outside the LAN. label is what
+// Base reports.
+func Via(t Transport, label string) *Client { return &Client{t: t, base: label} }
 
 func (c *Client) Base() string { return c.base }
 
@@ -234,77 +236,26 @@ func (c *Client) CancelCurrentMove(ctx context.Context) error {
 	return c.do(ctx, http.MethodPatch, "/chassis/moves/current", map[string]string{"state": "cancelled"}, nil)
 }
 
-// Topics subscribes to WebSocket topics and returns the first message of
-// each that arrives within wait. Missing topics are simply absent.
+// Topics returns the first message of each topic that arrives within
+// wait. Missing topics are simply absent.
 func (c *Client) Topics(ctx context.Context, topics []string, wait time.Duration) (map[string]json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
-	wsURL := "ws" + strings.TrimPrefix(c.base, "http") + "/ws/v2/topics"
-	conn, _, err := websocket.Dial(ctx, wsURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("local: websocket: %w: %w", robot.ErrUnavailable, err)
-	}
-	defer func() { _ = conn.CloseNow() }() // read-only probe; nothing to flush
-
-	sub, _ := json.Marshal(map[string][]string{"enable_topic": topics})
-	if err := conn.Write(ctx, websocket.MessageText, sub); err != nil {
-		return nil, fmt.Errorf("local: subscribe: %w", err)
-	}
-	conn.SetReadLimit(4 << 20) // map and costmap topics are large
-	// The robot also pushes topics nobody asked for (/slam/state,
-	// /robot/footprint, …); only the requested ones count.
-	wanted := map[string]bool{}
-	for _, t := range topics {
-		wanted[t] = true
-	}
-	out := map[string]json.RawMessage{}
-	for len(out) < len(wanted) {
-		_, b, err := conn.Read(ctx)
-		if err != nil {
-			if ctx.Err() != nil {
-				return out, nil // waited long enough; return what arrived
-			}
-			return out, fmt.Errorf("local: read: %w", err)
-		}
-		var m struct {
-			Topic string `json:"topic"`
-		}
-		if json.Unmarshal(b, &m) == nil && wanted[m.Topic] {
-			if _, seen := out[m.Topic]; !seen {
-				out[m.Topic] = b
-			}
-		}
-	}
-	return out, nil
+	return c.t.Topics(ctx, topics, wait)
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
-	var r io.Reader
+	var b []byte
 	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
+		var err error
+		if b, err = json.Marshal(body); err != nil {
 			return fmt.Errorf("local: encode %s: %w", path, err)
 		}
-		r = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, r)
+	status, data, err := c.t.Do(ctx, method, path, b)
 	if err != nil {
 		return fmt.Errorf("local: %s %s: %w", method, path, err)
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("local: %s %s: %w: %w", method, path, robot.ErrUnavailable, err)
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
-	if err != nil {
-		return fmt.Errorf("local: read %s: %w", path, err)
-	}
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("local: %s %s: HTTP %d: %s", method, path, resp.StatusCode, snippet(data))
+	if status >= 300 {
+		return fmt.Errorf("local: %s %s: HTTP %d: %s", method, path, status, snippet(data))
 	}
 	if out == nil || len(data) == 0 {
 		return nil
